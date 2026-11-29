@@ -95,6 +95,19 @@ public final class MobAnimationServer implements ModInitializer {
         return play(entity, animation, LoopMode.REPEAT, entity.level().getGameTime(), FULL_RATE);
     }
 
+    /**
+     * PA 内置动画索引里有没有这段动画。客户端加载的是同一份索引，索引里没有的发过去只会回 ANIMATION_NOT_FOUND。
+     * 按目录表现起播的宿主先问一句：资源还没交付的动作不发请求，交付进索引后自动开始播。
+     */
+    public static boolean hasAnimation(String animation) {
+        return DeliveredAnimations.IDS.contains(animation);
+    }
+
+    private static final class DeliveredAnimations {
+        // 索引打在 PA 的 JAR 里，运行期不变，第一次用到时读一次。
+        static final Set<String> IDS = Set.copyOf(ServerPlayerAnimations.animationIds());
+    }
+
     public static List<EntityAnimationRequest> snapshot(LivingEntity entity) {
         // 返回不可变的原始同步请求，诊断与宿主验证不会修改活动播放。
         requireServerThread(entity);

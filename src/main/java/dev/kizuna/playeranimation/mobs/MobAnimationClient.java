@@ -71,14 +71,29 @@ public final class MobAnimationClient implements ClientModInitializer {
             throw new IllegalStateException("PA 返回了无法解码的实体动画回执", exception);
         }
         if (response.getCode() != EntityAnimationResponse.Code.OK) {
-            LOG.error("PA 实体动画请求 {} 失败: {} {}", request.getRequestId(), response.getCode(),
-                    response.getDetail());
+            LOG.error("PA 实体动画请求 {} 失败: {} {}（{}）", request.getRequestId(), response.getCode(),
+                    response.getDetail(), describe(request));
             if (request.hasRegisterGeometry()) {
                 throw new IllegalStateException(response.getDetail());
             }
             return false;
         }
         return true;
+    }
+
+    /** 失败日志里带上请求的是哪段动画、给哪个实体；只有请求号的话，排查时对不上是谁发的。 */
+    static String describe(EntityAnimationRequest request) {
+        if (request.hasPlay()) {
+            return "播放 " + request.getPlay().getAnimationId() + "，实体 " + request.getPlay().getEntityId();
+        }
+        if (request.hasAutomatic()) {
+            var automatic = request.getAutomatic();
+            return "自动层 " + automatic.getBaseAnimationId() + " / " + automatic.getActionAnimationId();
+        }
+        if (request.hasRegisterGeometry()) {
+            return "注册几何 " + request.getRegisterGeometry().getGeometryId();
+        }
+        return request.getOperationCase().name();
     }
 
     private static PlayerAnimationHost findHost() {

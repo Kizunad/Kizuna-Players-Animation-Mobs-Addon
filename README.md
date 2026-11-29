@@ -64,3 +64,5 @@ python3 "scripts/test_mob_geometry.py"
 服务端公开 API：`MobAnimationServer.play`、`playFrom`、`repeat`、`stop`、`stopAll`。
 `playFrom` 接收原始世界起播 tick，范围为 `[0, 当前 tick]`；追踪补发保留请求身份与起点。
 `snapshot` 返回不可变同步请求供宿主诊断。所有服务端 API 必须在服务端主线程调用。
+`hasAnimation` 回答 PA 内置动画索引里有没有某段动画；客户端加载同一份索引，按功法目录表现起播的宿主先问它，
+资源还没交付的动作不发请求，免得客户端每次施放都报 `ANIMATION_NOT_FOUND`。
