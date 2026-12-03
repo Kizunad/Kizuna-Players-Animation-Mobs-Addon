@@ -66,3 +66,14 @@ python3 "scripts/test_mob_geometry.py"
 `snapshot` 返回不可变同步请求供宿主诊断。所有服务端 API 必须在服务端主线程调用。
 `hasAnimation` 回答 PA 内置动画索引里有没有某段动画；客户端加载同一份索引，按功法目录表现起播的宿主先问它，
 资源还没交付的动作不发请求，免得客户端每次施放都报 `ANIMATION_NOT_FOUND`。
+
+## 构建与测试
+
+不需要维护者用的 kz 脚本。装好 JDK 25，把 [Kizuna-Meridian-Mod-Framework](https://github.com/Kizunad/Kizuna-Meridian-Mod-Framework) 和本仓克隆到同一个目录，在本仓目录运行：
+
+```sh
+python3 ../Kizuna-Meridian-Mod-Framework/scripts/siblings.py
+./gradlew test
+```
+
+`siblings.py` 克隆缺的兄弟仓，并编好编译时要读的别的仓 JAR。GameTest、客户端验收和提 PR 的约定见[参与开发](https://github.com/Kizunad/Kizuna-Meridian-Mod-Framework/blob/main/CONTRIBUTING.md)。
