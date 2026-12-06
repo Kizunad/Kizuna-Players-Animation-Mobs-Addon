@@ -69,6 +69,16 @@ class VanillaGeometryTest(unittest.TestCase):
                         size = [value + 2 * inflation for value in size]
                     self.assertAlmostEqual(size[0]*size[1]*size[2],volume,places=4,msg=source_id)
 
+    def test_golem_part_paths_come_from_vanilla_export(self):
+        # 渲染器按 part 路径逐级 getChild；路径对不上会在渲染线程抛异常（D4 审查重 1），傀儡几何只许用原版导出里的路径。
+        geometries = {g["description"]["identifier"].split(".")[-1]:g for g in self.geometries}
+        for name in ("iron_golem","copper_golem"):
+            exported = {c["part"] for c in self.sources[name]}
+            used = {c["part"] for b in geometries[name]["bones"] for c in b.get("cubes",[])}
+            with self.subTest(geometry=name):
+                self.assertEqual(exported,used)
+        self.assertIn("body/right_arm",{c["part"] for c in self.sources["copper_golem"]})
+
     def test_distinct_head_details_and_overlay_dilation(self):
         geometries = {g["description"]["identifier"].split(".")[-1]:g for g in self.geometries}
         def head(name):

@@ -77,7 +77,7 @@ public final class MobAnimationClientTest implements ClientModInitializer {
             "witch_drink", "pillager_charge", "pillager_hold", "evoker_idle", "illusioner_idle",
             "wandering_trader_trade", "vindicator_banner", "continuity_player", "continuity_pillager"),
             DoorBreakerClientCases.names(), WayfarerClientCases.names(), SpearClientCases.names(),
-            PlatformClientCases.names())
+            PlatformClientCases.names(), GolemClientCases.names())
             .flatMap(List::stream).toList();
     private static final float WALK_SPEED = 0.3f;
     private static final float RUN_SPEED = 0.8f;
@@ -88,6 +88,9 @@ public final class MobAnimationClientTest implements ClientModInitializer {
     private int caseIndex;
     private int settleTicks;
     private int continuityFrame;
+    private int golemFrame;
+    // 傀儡每帧拍两个机位：先斜 3/4，再正面，拍完两张才拨下一格。
+    private boolean golemFront;
     private boolean capture;
     private boolean capturing;
     private boolean finished;
@@ -163,7 +166,8 @@ public final class MobAnimationClientTest implements ClientModInitializer {
             bundleScene = new BundleClientScene(client);
         }
         if (!bundleScene.complete()) {
-            capture = bundleScene.ready(client);
+            // 取图请求留到真正截到为止：帧率低于每 tick 一帧时，下一 tick 不能把还没截的请求清掉。
+            capture |= bundleScene.ready(client);
             return;
         }
         client.setCameraEntity(camera);
@@ -212,7 +216,14 @@ public final class MobAnimationClientTest implements ClientModInitializer {
                 targetPlacement.y() + CAMERA_EYE_Y - camera.getEyeHeight(),
                 targetPlacement.z() + CAMERA_Z, CAMERA_YAW, CAMERA_PITCH);
         checkTargetContract();
-        if (PlatformClientCases.matches(name)) {
+        if (GolemClientCases.matches(name)) {
+            // 傀儡只放显式动作：逐帧把游标拨到下一格，同一实体拍完整段。
+            cameraPlacement = golemCamera(name, false);
+            golemFrame = 0;
+            golemFront = false;
+            exchange(play(GolemClientCases.animation(name), GolemClientCases.progress(name, 0)),
+                    EntityAnimationResponse.Code.OK);
+        } else if (PlatformClientCases.matches(name)) {
             PlatformClientCases.mount(client, target, name);
             exchange(play(PlatformClientCases.animation(name), PlatformClientCases.progress(name)),
                     EntityAnimationResponse.Code.OK);
@@ -263,6 +274,9 @@ public final class MobAnimationClientTest implements ClientModInitializer {
         // 同一实体分别覆盖移动、原版动作和装备状态，不手工播放自动层。
         if (PlatformClientCases.matches(name)) {
             return PlatformClientCases.create(client, name);
+        }
+        if (GolemClientCases.matches(name)) {
+            return GolemClientCases.create(client, name);
         }
         if (SpearClientCases.matches(name)) {
             return SpearClientCases.create(client, name);
@@ -359,7 +373,8 @@ public final class MobAnimationClientTest implements ClientModInitializer {
         if (SpearClientCases.matches(name)) {
             return true;
         }
-        if (DoorBreakerClientCases.matches(name) || WayfarerClientCases.matches(name)) {
+        if (DoorBreakerClientCases.matches(name) || WayfarerClientCases.matches(name)
+                || GolemClientCases.matches(name)) {
             return false;
         }
         return name.startsWith("vindicator_") || name.equals("villager_idle") || name.endsWith("_drink")
@@ -502,6 +517,10 @@ public final class MobAnimationClientTest implements ClientModInitializer {
                 if (!saveContinuity(client, image, name)) {
                     return;
                 }
+            } else if (GolemClientCases.matches(name)) {
+                if (!saveGolemFrame(image, name)) {
+                    return;
+                }
             } else {
                 image.writeToFile(SCREENS.resolve(name + ".png"));
             }
@@ -536,6 +555,41 @@ public final class MobAnimationClientTest implements ClientModInitializer {
         return false;
     }
 
+    /** 傀儡机位：斜 3/4 沿用通用机位方向；正面在目标正前方同样距离、正对着拍。目标朝向 0（面朝 +Z）。 */
+    private Placement golemCamera(String name, boolean front) {
+        double distance = GolemClientCases.distance(name);
+        double y = targetPlacement.y() + CAMERA_EYE_Y - camera.getEyeHeight();
+        if (front) {
+            return new Placement(targetPlacement.x(), y,
+                    targetPlacement.z() + Math.hypot(CAMERA_X, CAMERA_Z) * distance, 180, CAMERA_PITCH);
+        }
+        return new Placement(targetPlacement.x() + CAMERA_X * distance, y,
+                targetPlacement.z() + CAMERA_Z * distance, CAMERA_YAW, CAMERA_PITCH);
+    }
+
+    private boolean saveGolemFrame(NativeImage image, String name) throws Exception {
+        // 每格先拍斜 3/4（<名>-NN.png），换正面再拍同一格（<名>-front-NN.png），然后拨到下一格；拍完整段才换用例。
+        String frame = String.format("%02d", golemFrame);
+        if (!golemFront) {
+            image.writeToFile(SCREENS.resolve(name + "-" + frame + ".png"));
+            golemFront = true;
+            cameraPlacement = golemCamera(name, true);
+            settleTicks = SETTLE_TICKS - 1;
+            return false;
+        }
+        image.writeToFile(SCREENS.resolve(name + "-front-" + frame + ".png"));
+        golemFront = false;
+        cameraPlacement = golemCamera(name, false);
+        golemFrame++;
+        if (golemFrame == GolemClientCases.frames(name)) {
+            return true;
+        }
+        exchange(play(GolemClientCases.animation(name), GolemClientCases.progress(name, golemFrame)),
+                EntityAnimationResponse.Code.OK);
+        settleTicks = SETTLE_TICKS - 1;
+        return false;
+    }
+
     private void verifyAutomatic() {
         // 走跑截图必须对应实际下发给 PA 的底层，不能只检查夹具设置过速度。
         String name = CASES.get(caseIndex);
@@ -549,6 +603,11 @@ public final class MobAnimationClientTest implements ClientModInitializer {
             checkState(play.hasNormalizedProgress()
                     && play.getNormalizedProgress() == DoorBreakerClientCases.progress(name),
                     "击中截图游标不符：" + name);
+        }
+        if (GolemClientCases.matches(name)) {
+            var play = recording.explicit(TARGET_ID);
+            checkState(play != null && play.getAnimationId().equals(GolemClientCases.animation(name)),
+                    "傀儡截图未播放对应片段：" + name);
         }
         if (!automaticCase(name)) {
             return;

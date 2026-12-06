@@ -40,16 +40,22 @@ final class MobGeometryAssets implements ResourceManagerReloadListener {
                     List.of("minecraft:witch"), ""),
             new Registration("geometry.mob.illager", "geo/mob_skeletons.geo.json",
                     List.of("minecraft:vindicator", "minecraft:pillager", "minecraft:evoker", "minecraft:illusioner"),
-                    "")
+                    ""),
+            // 傀儡平时走原版模型和原版走路、攻击；只有服务端显式播放的式和格挡由 PA 接管，播完回原版。
+            Registration.explicitOnly("geometry.mob.iron_golem", "geo/mob_skeletons.geo.json",
+                    List.of("minecraft:iron_golem")),
+            Registration.explicitOnly("geometry.mob.copper_golem", "geo/mob_skeletons.geo.json",
+                    List.of("minecraft:copper_golem"))
     );
     private static final Set<String> ENTITY_TYPES = REGISTRATIONS.stream()
+            .filter(Registration::automatic)
             .flatMap(registration -> registration.entityTypes().stream())
             .collect(Collectors.toUnmodifiableSet());
 
     private static final Map<EntityType<?>, Boolean> SUPPORTED = new IdentityHashMap<>();
 
     static boolean supports(EntityType<?> type) {
-        // 自动驱动严格使用同一份已注册几何列表；每 tick 对每个实体都问，按类型记住结果，不反复拼注册名。
+        // 自动驱动只用登记了自动层的几何（只放显式动作的傀儡不在内）；每 tick 对每个实体都问，按类型记住结果，不反复拼注册名。
         return SUPPORTED.computeIfAbsent(type,
                 key -> ENTITY_TYPES.contains(BuiltInRegistries.ENTITY_TYPE.getKey(key).toString()));
     }
@@ -70,5 +76,14 @@ final class MobGeometryAssets implements ResourceManagerReloadListener {
         MobAnimationClient.resetAutomatic();
     }
 
-    private record Registration(String geometryId, String path, List<String> entityTypes, String overlayGeometryId) { }
+    private record Registration(String geometryId, String path, List<String> entityTypes, String overlayGeometryId,
+                                boolean automatic) {
+        Registration(String geometryId, String path, List<String> entityTypes, String overlayGeometryId) {
+            this(geometryId, path, entityTypes, overlayGeometryId, true);
+        }
+
+        static Registration explicitOnly(String geometryId, String path, List<String> entityTypes) {
+            return new Registration(geometryId, path, entityTypes, "", false);
+        }
+    }
 }

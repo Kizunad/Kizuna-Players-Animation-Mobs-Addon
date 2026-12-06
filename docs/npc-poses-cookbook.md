@@ -2,6 +2,12 @@
 
 给剧情里的一个人加专门活计（站着、坐着做的事）或一次性手势，照下面填空。PA-Mobs 的 Java 一行都不用改：名字写在实体标签里，剪辑进 PA 的索引，时长从索引读。行为细节见 [design.md「日常姿态」](design.md#日常姿态)。
 
+## 0. 环境
+
+- 用 MotionBricks 生成、导入剪辑的脚本（`author_*_pa.py`、`import_*_pa.py`，包括傀儡的 `author_golem_pa.py`、`import_golem_pa.py`）一律用 `~/Code/MotionBricks-Intergrate-Test/.venv/bin/python` 跑，不用系统 `python3`。原因：导入链会走到 MotionBricks 仓 `scripts/` 下的 `author_piglin_sword_pa.py` 这类共用脚本，它们 `import onnxruntime`，系统 Python 没装；直接用系统 Python 会在 import 时报 `ModuleNotFoundError: onnxruntime`。
+- 长时间的生成、导入走 `kz-bg`：`~/Code/Kizuna-remote-session/scripts/kz-bg -- ~/Code/MotionBricks-Intergrate-Test/.venv/bin/python <脚本> … > log 2>&1 &`。
+- 只用标准库的检查脚本（本仓 `scripts/check_mob_clipping.py`、`scripts/test_mob_geometry.py`，PA 的 `analyze_animation.py`）系统 `python3` 就能跑，Gradle 任务也是这么调的。
+
 ## 1. 起名
 
 - 活计名、手势名用小写加下划线，带上自己的前缀：剧情人物用人物或场景名（`seer_`、`chenke_`、`rumor_`），外部贡献者用 `<贡献者>_`（如 `meiwang_`）。名字就是剪辑 ID 的一部分，起了就别改（存档里的标签会留着它）。
@@ -48,3 +54,32 @@
 
 - 剧情仓的 GameTest 只核对自己写的标签（`idle.<名>`、`gesture.<名>` 有没有打上、读走）；标签怎么变成动作由 PA-Mobs 的 `MobIdlePosesGameTest` 管。
 - 要看实际在播什么：服务端 `MobAnimationServer.snapshot(entity)`，客户端录像读 `PlayerAnimationClient.PLAYBACK.entity(id)`。
+
+## 6. 生物剪辑的穿模检查
+
+PA 的动作门禁按玩家骨架查（臂对头、胸、腰），换到别的生物几何上它看不见：傀儡的胸宽、臂粗、头压在肩上，同一段剪辑在玩家身上干净，在傀儡身上会穿。生物剪辑另用本仓的 `scripts/check_mob_clipping.py` 逐帧查。
+
+```
+python3 scripts/check_mob_clipping.py --pa <PA 工作树> \
+    --case iron_golem:golem_guard --case copper_golem:golem_copper_guard \
+    [--animations <生成产物目录>] [--hz 20] [--tolerance 0.5] [--joint-tolerance 1.0] \
+    [--markdown out.md] [--json out.json]
+```
+
+- `--case <生物>:<剪辑 id>`，几何取 `geo/mob_skeletons.geo.json` 的 `geometry.mob.<生物>`，剪辑默认取 PA 树打包的 `animations/`；导入 PA 之前查生成产物就给 `--animations`。
+- 正向运动学和定向盒相交都用 PA 的 `animation_analysis.py`、`analyze_animation.py`（和门禁同一套），骨名必须是 PA 的 27 根骨。
+- 部件按头、避雷针、躯干、左右臂、左右腿分组，同组不查，不同组每对方块都查。每对先在静止姿势下算一次重叠作基线，逐帧减掉基线后超过 0.5 像素算穿模；直接相连的一对（肩、胯、颈）放宽到 1 像素。
+- 退出码：有超阈值的帧为 1，否则 0。`--markdown` 出每段一行的表（哪对部件、第几帧到第几帧、最深多少），`--json` 出逐帧明细。
+- 12 段傀儡剪辑一次约 20 秒（20 Hz 采样）。
+
+**修穿模的做法**（傀儡 12-05 返工的经验）：
+1. 先看 JSON 哪对部件、哪段时间，再把那段时间里各通道逐个清零重查（剪辑 JSON 复制一份改 id），找出是哪根骨哪个轴带出来的。
+2. 用静态姿势探针（在几何上摆一个姿势、列出穿的部件对）在附近网格搜一个干净的值，取干净区域中间的那个，别贴着边。
+3. 按生物比例分开取值（`author_golem_pa.py` 的 `SHAPES`），不要为了一种生物改坏另一种：改完两种都重查。
+4. 改完再跑一遍 PA 门禁（slim 骨架也要过）：躲开穿模常常会挪重心、减幅度，门禁的重心、蓄力跟随、多轴检查会跟着变。
+
+**接进 check（12-06 起）**：Gradle 任务 `checkMobClipping` 挂在 `check` 上，作为普通检查任务跑（约 20 秒），不进 PA 的 `checkAnimationGates`。它按清单 `scripts/mob_clipping_cases.json` 查：每种生物（键是 `geometry.mob.<生物>`）列它会播的自有剪辑，`tolerance`、`joint_tolerance` 按生物给，不给就用脚本默认的 0.5 / 1 像素。剪辑取装配清单给的 PA 树，表写到 `build/reports/mob-clipping.md`；有超阈值的帧任务就失败。
+
+- 新加一种生物或一段替换剪辑：`MobClipSubstitutes` 表里加了，清单里也要加，`MobClipSubstitutesTest.clippingCheckListCoversEverySubstitutedClip` 会核对，漏了单测就红。
+- 新生物先在命令行跑一遍（`--config` 或 `--case`）看静止基线和关节放宽够不够；不够就在清单里给这种生物自己的 `joint_tolerance`，不要改脚本默认值、也不要放宽别的生物。
+- 手动跑清单：`python3 scripts/check_mob_clipping.py --pa <PA 树> --config scripts/mob_clipping_cases.json [--markdown out.md]`。

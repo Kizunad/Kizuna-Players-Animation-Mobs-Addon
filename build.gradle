@@ -90,6 +90,22 @@ tasks.register('checkMobGeometry', Exec) {
 }
 tasks.named('check') { dependsOn tasks.named('checkMobGeometry') }
 
+// 逐帧查生物剪辑穿模（scripts/check_mob_clipping.py，清单 scripts/mob_clipping_cases.json，容差按生物给）。
+// 普通检查任务，约 20 秒；不进 PA 的 checkAnimationGates。剪辑取装配清单给的 PA 树。
+def paDir = file(kizunaWorkspace.directory('players-animation'))
+tasks.register('checkMobClipping', Exec) {
+    def report = layout.buildDirectory.file('reports/mob-clipping.md')
+    inputs.file('scripts/check_mob_clipping.py')
+    inputs.file('scripts/mob_clipping_cases.json')
+    inputs.file('src/main/resources/assets/kizuna_players_animation_mobs/geo/mob_skeletons.geo.json')
+    inputs.dir(new File(paDir, 'src/main/resources/assets/kizuna_players_animation/animations'))
+    inputs.dir(new File(paDir, 'scripts'))
+    outputs.file(report)
+    commandLine 'python3', 'scripts/check_mob_clipping.py', '--pa', paDir.absolutePath,
+            '--config', 'scripts/mob_clipping_cases.json', '--markdown', report.get().asFile.absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('checkMobClipping') }
+
 sourceSets {
     gametest {
         compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output

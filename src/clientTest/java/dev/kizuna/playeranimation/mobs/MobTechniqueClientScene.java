@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -17,6 +18,8 @@ import net.minecraft.world.entity.monster.illager.Vindicator;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.TestInstanceBlockEntity;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -43,10 +46,18 @@ final class MobTechniqueClientScene {
         server.execute(() -> spawn(server, position));
     }
 
+    // 拆测试实例方块的范围（格）：机位最远在目标外约 7 格，留足余量。
+    private static final int CLEAR_RADIUS = 32;
+    private static final int CLEAR_BELOW = 8;
+    private static final int CLEAR_ABOVE = 16;
+
     static void cleanWorld(MinecraftServer server) {
         // 独立测试世界可能保留上次客户端保存的实体；清理夹具，避免旧卫道士遮挡或被误选。
         var world = server.overworld();
         world.getGameRules().set(GameRules.SPAWN_MOBS, false /* value */, server);
+        // 两机位逐帧拍要拍很久，不停住昼夜，后面的用例会拍到黄昏和夜里：停在正午。
+        world.getGameRules().set(GameRules.ADVANCE_TIME, false /* value */, server);
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(world), "time set noon");
         var unwanted = new ArrayList<Entity>();
         for (var entity : world.getAllEntities()) {
             if (entity instanceof ServerPlayer player) {
@@ -56,6 +67,16 @@ final class MobTechniqueClientScene {
             }
         }
         unwanted.forEach(Entity::discard);
+        // 世界是 GameTest 跑完留下的：测试实例方块带白色边框和通过时的绿色光柱，会进正面机位的画面，拆掉。
+        for (var player : server.getPlayerList().getPlayers()) {
+            BlockPos center = player.blockPosition();
+            for (BlockPos pos : BlockPos.betweenClosed(center.offset(-CLEAR_RADIUS, -CLEAR_BELOW, -CLEAR_RADIUS),
+                    center.offset(CLEAR_RADIUS, CLEAR_ABOVE, CLEAR_RADIUS))) {
+                if (world.getBlockEntity(pos) instanceof TestInstanceBlockEntity) {
+                    world.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
     }
 
     private void spawn(MinecraftServer server, Vec3 position) {

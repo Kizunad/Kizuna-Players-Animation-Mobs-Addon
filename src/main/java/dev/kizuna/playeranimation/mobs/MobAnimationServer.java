@@ -123,6 +123,7 @@ public final class MobAnimationServer implements ModInitializer {
                                float rate) {
         // 先验证再登记，非法起点不能改变追踪补发状态。
         requireServerThread(entity);
+        animation = MobClipSubstitutes.resolve(entity.getType(), animation);
         validateAnimation(animation);
         if (startTick < 0 || startTick > entity.level().getGameTime()) {
             throw new IllegalArgumentException("起播 tick 必须位于当前世界时间以内");
@@ -159,6 +160,8 @@ public final class MobAnimationServer implements ModInitializer {
     public static String stop(LivingEntity entity, String animation) {
         requireServerThread(entity);
         if (animation != null) {
+            // 播放时换过的剪辑，停止时也按同一张表换，宿主不用知道。
+            animation = MobClipSubstitutes.resolve(entity.getType(), animation);
             validateAnimation(animation);
         }
         String requestId = UUID.randomUUID().toString();

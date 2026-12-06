@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.animal.golem.CopperGolemModel;
+import net.minecraft.client.model.animal.golem.IronGolemModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
@@ -69,6 +71,9 @@ public final class VanillaModelExport {
         models.put("bogged_overlay", LayerDefinition.create(
                 HumanoidModel.createMesh(new CubeDeformation(BOGGED_OVERLAY_DILATION), 0),
                 TEXTURE_WIDTH, LEGACY_HEIGHT));
+        // 傀儡只在放式时由 PA 接管（附属 Kizuna-Meridian-Golem）：铁傀儡 128×128，铜傀儡 64×64。
+        models.put("iron_golem", IronGolemModel.createBodyLayer());
+        models.put("copper_golem", CopperGolemModel.createBodyLayer());
         JsonObject document = new JsonObject();
         models.forEach((name, model) -> document.add(name, exportModel(model.bakeRoot(), paths(name))));
         return document;

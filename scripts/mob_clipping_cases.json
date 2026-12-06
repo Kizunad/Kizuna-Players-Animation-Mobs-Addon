@@ -1,0 +1,16 @@
+{
+  "_说明": "check 任务逐帧查穿模的清单：每种生物（geometry.mob.<键>）列它会播的自有剪辑；容差单位像素（1/16 格），不给就用脚本默认 0.5 和关节 1.0。MobClipSubstitutesTest 核对这里盖住替换表的每一段。",
+  "mobs": {
+    "iron_golem": {
+      "tolerance": 0.5,
+      "joint_tolerance": 1.0,
+      "clips": ["golem_heave", "golem_flood", "golem_guard", "golem_guard_hit", "golem_guard_lower", "golem_stagger"]
+    },
+    "copper_golem": {
+      "tolerance": 0.5,
+      "joint_tolerance": 1.0,
+      "clips": ["golem_copper_heave", "golem_copper_flood", "golem_copper_guard", "golem_copper_guard_hit",
+                "golem_copper_guard_lower", "golem_stagger"]
+    }
+  }
+}

@@ -102,7 +102,7 @@ def encode_uv(corners, width, height, face):
     raise ValueError("无法表示原版 UV 四边形")
 
 
-def append_cube(bones, source, model_name, width, height, part=None, mapping=None, source_clip=None):
+def append_cube(bones, source, model_name, width, height, part=None, mapping=None, source_clip=None, split=boxes):
     part = part or source["part"]
     translation = source["transform"][12:15]
     source_low, source_high = source["min"], source["max"]
@@ -124,7 +124,7 @@ def append_cube(bones, source, model_name, width, height, part=None, mapping=Non
     quads = [source["vertices"][i:i+4] for i in range(0,len(source["vertices"]),4)]
     # 女巫鼻痣使用负 dilation；保留符号才能还原尺寸和 UV，而不是反向放大。
     inflation = source_low[0] - min(v["position"][0] for v in source["vertices"])
-    for bone, seg_low, seg_high in boxes(part, low, high):
+    for bone, seg_low, seg_high in split(part, low, high):
         faces = {}
         for face, unit in FACES.items():
             normal = NORMALS[face]
@@ -228,6 +228,96 @@ def geometry(name, sources, template):
             "bones":list(bones.values())}
 
 
+# 傀儡（只放显式动作，见 MobGeometryAssets）：原版部件没有关节，按傀儡自己的比例切。高度是模型空间像素（脚底 0、向上为正），
+# 枢轴是 PA JSON 坐标（右侧 +X）。铁傀儡 43 px 高：腿 0–16、腰环 16–21、上身 21–33、头 33–43，两臂 3.5–33.5 挂到膝下。
+# 铜傀儡 24 px 高（含天线）：腿 0–5、身 5–11、头 11–16、天线到 24，两臂 2–12；部件挂在 body 下（路径 body/head 等）。
+GOLEMS = {
+    "iron_golem": {
+        "texture": (128, 128),
+        # 上身大块在 25 切成腰、胸；腰环整块归胯。
+        "body": {"from": 21, "cuts": (25,), "bones": ("waist", "chest")},
+        "arm": (("upper_arm", 20, None), ("forearm", 9, 20), ("hand", 7, 9)),
+        "fingers_below": 7,
+        "leg": (("thigh", 8, None), ("shin", 1, 8)),
+        "pivots": {"pelvis": (0, 16, 0), "waist": (0, 21, 0), "chest": (0, 25, 0), "head": (0, 31, -2),
+                   "upper_arm": (11, 31, 0), "forearm": (11, 20, 0), "hand": (11, 9, 0),
+                   "thumb": (11, 7, -2.25), "fingers_a": (11, 7, 0), "fingers_b": (11, 7, 2.25), "item": (11, 5, -3),
+                   "thigh": (4, 13, -0.5), "shin": (4, 8, -0.5), "foot": (4, 1, -0.5), "toe": (4, 0, -0.5)},
+    },
+    "copper_golem": {
+        "texture": (64, 64),
+        # 身体只有一块，整块切成胯、腰、胸。
+        "body": {"from": 5, "cuts": (6.5, 8.5), "bones": ("pelvis", "waist", "chest")},
+        "arm": (("upper_arm", 7, None), ("forearm", 4, 7), ("hand", 3, 4)),
+        "fingers_below": 3,
+        "leg": (("thigh", 2.5, None), ("shin", 1, 2.5)),
+        "pivots": {"pelvis": (0, 5, 0), "waist": (0, 6.5, 0), "chest": (0, 8.5, 0), "head": (0, 11, 0),
+                   "upper_arm": (5.5, 11, 0), "forearm": (5.5, 7, 0), "hand": (5.5, 4, 0),
+                   "thumb": (5.5, 3, -1.5), "fingers_a": (5.5, 3, 0), "fingers_b": (5.5, 3, 1.5), "item": (5.5, 2, -2),
+                   "thigh": (2, 5, 0), "shin": (2, 2.5, 0), "foot": (2, 1, 0), "toe": (2, 0, 0)},
+    },
+}
+
+
+def golem_boxes(layout):
+    """按傀儡比例切段；接口同 boxes。"""
+    def split(part, low, high):
+        # 铜傀儡的部件挂在 body 下（body/head、body/right_arm），按最后一段认部位。
+        part = part.rsplit("/", 1)[-1]
+        if part.startswith("head"):
+            return [("head", low, high)]
+        if part.startswith("body"):
+            body = layout["body"]
+            if part == "body" and low[1] >= body["from"] - 1e-5:
+                cuts = [low[1], *[v for v in body["cuts"] if low[1] < v < high[1]], high[1]]
+                return [(bone, (low[0], a, low[2]), (high[0], b, high[2]))
+                        for bone, a, b in zip(body["bones"], cuts, cuts[1:])]
+            return [("pelvis", low, high)]
+        side = "r" if part.startswith("right") else "l"
+        if "arm" in part:
+            result = []
+            for bone, a, b in layout["arm"]:
+                a, b = max(a, low[1]), min(high[1] if b is None else b, high[1])
+                if a < b:
+                    result.append((side + "_" + bone, (low[0], a, low[2]), (high[0], b, high[2])))
+            below = layout["fingers_below"]
+            if low[1] < below:
+                depth = high[2] - low[2]
+                for bone, a, b in (("thumb", 0, 0.25), ("fingers_a", 0.25, 0.75), ("fingers_b", 0.75, 1)):
+                    result.append((side + "_" + bone, (low[0], low[1], low[2] + a * depth),
+                                   (high[0], min(below, high[1]), low[2] + b * depth)))
+            return result
+        result = []
+        for bone, a, b in layout["leg"]:
+            a, b = max(a, low[1]), min(high[1] if b is None else b, high[1])
+            if a < b:
+                result.append((side + "_" + bone, (low[0], a, low[2]), (high[0], b, high[2])))
+        if low[1] < 1:
+            middle = (low[2] + high[2]) / 2
+            result += [(side + "_foot", (low[0], low[1], middle), (high[0], 1, high[2])),
+                       (side + "_toe", low, (high[0], 1, middle))]
+        return result
+    return split
+
+
+def golem_geometry(name, sources, template):
+    layout = GOLEMS[name]
+    bones = {b["name"]: {k: copy.deepcopy(v) for k, v in b.items() if k != "cubes"} for b in template["bones"]}
+    for bone, pivot in layout["pivots"].items():
+        if bone in ("pelvis", "waist", "chest", "head"):
+            bones[bone]["pivot"] = list(pivot)
+            continue
+        x, y, z = pivot
+        bones["r_" + bone]["pivot"] = [x, y, z]
+        bones["l_" + bone]["pivot"] = [-x, y, z]
+    width, height = layout["texture"]
+    split = golem_boxes(layout)
+    for source in sources[name]:
+        append_cube(bones, source, name, width, height, split=split)
+    return {"description": {"identifier": "geometry.mob." + name, "texture_width": width, "texture_height": height},
+            "bones": list(bones.values())}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kpa-dir",type=Path,default=ROOT.parent/"Kizuna-Players-Animation")
@@ -239,7 +329,8 @@ def main():
     sources = json.loads(args.vanilla_models.read_text())
     names = ("zombie","skeleton","wither_skeleton","piglin","villager","illager","zombie_villager",
              "drowned","drowned_overlay","stray_overlay","witch","bogged","bogged_overlay","parched")
-    document = {"format_version":"1.12.0","minecraft:geometry":[geometry(n,sources,template) for n in names]}
+    document = {"format_version":"1.12.0","minecraft:geometry":[geometry(n,sources,template) for n in names]
+                + [golem_geometry(n,sources,template) for n in GOLEMS]}
     content = json.dumps(document,ensure_ascii=False,indent=2)+"\n"
     if args.check:
         if OUTPUT.read_text() != content:
