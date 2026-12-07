@@ -14,7 +14,8 @@ final class MobAutomaticSubmissions {
 
     record State(String base, String action, float progress, boolean leftHanded) { }
 
-    private record Submitted(Object entity, State state, long tick) { }
+    /** delay：同一状态隔多少 tick 再交。收下了是 REFRESH_TICKS；被拒是退避间隔。 */
+    private record Submitted(Object entity, State state, long tick, int delay, boolean rejected) { }
 
     private final Map<Integer, Submitted> submitted = new HashMap<>();
 
@@ -24,21 +25,26 @@ final class MobAutomaticSubmissions {
     }
 
     /**
-     * 状态变了或到了重发间隔就交给 sender。PA 收下才记成已发；
-     * 拒收（几何还没注册、正在重载、实体还没加载）不记，下一 tick 照样再交。
+     * 状态变了或到了间隔就交给 sender。PA 收下才记成已发，隔 REFRESH_TICKS 再补一次；
+     * 拒收（几何还没注册、正在重载、实体还没加载）先下一 tick 再交，还被拒就按 1、2、4… tick 退避，
+     * 最长到 REFRESH_TICKS，不每 tick 刷一轮请求和错误日志。状态一变立刻交。
      */
     void submit(int entityId, Object entity, State state, long tick, Sender sender) {
         Submitted last = submitted.get(entityId);
         // 实体 ID 会复用：同一个 ID 换了实体对象，PA 那边的旧层已随卸载清掉，必须重新提交。
-        if (last != null && last.entity() == entity && last.state().equals(state)
-                && tick - last.tick() < REFRESH_TICKS) {
+        boolean same = last != null && last.entity() == entity && last.state().equals(state);
+        if (same && tick - last.tick() < last.delay()) {
             return;
         }
         if (sender.send(entityId, state)) {
-            submitted.put(entityId, new Submitted(entity, state, tick));
-        } else {
-            submitted.remove(entityId);
+            submitted.put(entityId, new Submitted(entity, state, tick, REFRESH_TICKS, false));
+            return;
         }
+        int delay = 1;
+        if (same && last.rejected()) {
+            delay = Math.min(last.delay() * 2, REFRESH_TICKS);
+        }
+        submitted.put(entityId, new Submitted(entity, state, tick, delay, true));
     }
 
     void forget(int entityId) {

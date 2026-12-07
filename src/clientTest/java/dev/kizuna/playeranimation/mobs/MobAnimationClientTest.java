@@ -166,8 +166,12 @@ public final class MobAnimationClientTest implements ClientModInitializer {
             bundleScene = new BundleClientScene(client);
         }
         if (!bundleScene.complete()) {
-            // 取图请求留到真正截到为止：帧率低于每 tick 一帧时，下一 tick 不能把还没截的请求清掉。
-            capture |= bundleScene.ready(client);
+            // 已请求的截图还没写完时不推进场景，也不覆盖请求（帧率低于每 tick 一帧时请求会跨 tick）；等待只受墙钟上限约束。
+            if (capture || capturing) {
+                bundleScene.awaitCapture();
+                return;
+            }
+            capture = bundleScene.ready(client);
             return;
         }
         client.setCameraEntity(camera);

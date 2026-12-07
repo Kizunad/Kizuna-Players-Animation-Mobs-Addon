@@ -77,20 +77,30 @@ class MobAutomaticSubmissionsTest {
     }
 
     @Test
-    void rejectedStateIsSubmittedAgainEveryTickUntilAccepted() {
-        // PA 拒收（几何还没注册、正在重载、实体还没加载）时不能当成已发，否则要等满重发间隔才补上。
+    void rejectedStateBacksOffUntilAccepted() {
+        // PA 拒收（几何还没注册、正在重载、实体还没加载）时不当成已发：先下一 tick 再交，
+        // 还被拒就按 1、2、4… tick 退避（最长到重发间隔），不每 tick 刷一轮请求和错误日志。
         var submissions = new MobAutomaticSubmissions();
         var host = new Host();
         Object entity = new Object();
         host.accepting = false;
-        submissions.submit(ENTITY_ID, entity, IDLE, 0, host);
-        submissions.submit(ENTITY_ID, entity, IDLE, 1, host);
-        submissions.submit(ENTITY_ID, entity, IDLE, 2, host);
-        assertEquals(List.of(IDLE, IDLE, IDLE), host.received);
+        List<Long> sentAt = new ArrayList<>();
+        for (long tick = 0; tick < 40; tick++) {
+            int before = host.received.size();
+            submissions.submit(ENTITY_ID, entity, IDLE, tick, host);
+            if (host.received.size() > before) {
+                sentAt.add(tick);
+            }
+        }
+        assertEquals(List.of(0L, 1L, 3L, 7L, 15L, 31L), sentAt);
+        // 状态变了立刻交，不等退避。
+        submissions.submit(ENTITY_ID, entity, WALK, 40, host);
+        assertEquals(WALK, host.received.getLast());
         host.accepting = true;
-        submissions.submit(ENTITY_ID, entity, IDLE, 3, host);
-        submissions.submit(ENTITY_ID, entity, IDLE, 4, host);
-        assertEquals(List.of(IDLE, IDLE, IDLE, IDLE), host.received);
+        submissions.submit(ENTITY_ID, entity, WALK, 41, host);
+        int accepted = host.received.size();
+        submissions.submit(ENTITY_ID, entity, WALK, 42, host);
+        assertEquals(accepted, host.received.size());
     }
 
     @Test

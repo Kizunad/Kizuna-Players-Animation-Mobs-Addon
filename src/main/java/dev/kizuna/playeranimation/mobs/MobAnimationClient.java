@@ -23,6 +23,7 @@ public final class MobAnimationClient implements ClientModInitializer {
     public static final Logger LOG = LoggerFactory.getLogger(ID);
     private static PlayerAnimationHost host;
     private static final MobAutomaticAnimations AUTOMATIC = new MobAutomaticAnimations();
+    private static final RejectionLog REJECTIONS = new RejectionLog();
 
     @Override
     public void onInitializeClient() {
@@ -54,6 +55,10 @@ public final class MobAnimationClient implements ClientModInitializer {
         // 26.2 的收包回调已在客户端主线程、且属于当前连接，解码后直接交给 PA，不再排队。
         try {
             EntityAnimationRequest request = MobAnimationPackets.read(payload, EntityAnimationRequest.parser());
+            if (!fromServer(request)) {
+                LOG.error("服务端发来不该由它发的生物动画操作，已丢弃: {}", describe(request));
+                return;
+            }
             AUTOMATIC.observe(request);
             exchange(request);
         } catch (InvalidProtocolBufferException | IllegalArgumentException exception) {
@@ -71,14 +76,40 @@ public final class MobAnimationClient implements ClientModInitializer {
             throw new IllegalStateException("PA 返回了无法解码的实体动画回执", exception);
         }
         if (response.getCode() != EntityAnimationResponse.Code.OK) {
-            LOG.error("PA 实体动画请求 {} 失败: {} {}（{}）", request.getRequestId(), response.getCode(),
-                    response.getDetail(), describe(request));
+            if (REJECTIONS.first(rejectionKey(request, response))) {
+                LOG.error("PA 实体动画请求 {} 失败: {} {}（{}）", request.getRequestId(), response.getCode(),
+                        response.getDetail(), describe(request));
+            }
             if (request.hasRegisterGeometry()) {
                 throw new IllegalStateException(response.getDetail());
             }
             return false;
         }
         return true;
+    }
+
+    /**
+     * 网络上的服务端能让 PA 做哪些事：只有播放和停止。几何注册、单实体绑定、清层、自动层都由本地资源和
+     * 客户端状态驱动；服务端发来的注册失败还会在收包回调里抛异常。
+     */
+    static boolean fromServer(EntityAnimationRequest request) {
+        return switch (request.getOperationCase()) {
+            case PLAY, STOP -> true;
+            default -> false;
+        };
+    }
+
+    /** 拒收日志按「哪个实体、什么请求、什么原因」去重。 */
+    static String rejectionKey(EntityAnimationRequest request, EntityAnimationResponse response) {
+        int entityId = switch (request.getOperationCase()) {
+            case PLAY -> request.getPlay().getEntityId();
+            case STOP -> request.getStop().getEntityId();
+            case CLEAR -> request.getClear().getEntityId();
+            case AUTOMATIC -> request.getAutomatic().getEntityId();
+            case BIND_GEOMETRY -> request.getBindGeometry().getEntityId();
+            default -> -1;
+        };
+        return entityId + "|" + describe(request) + "|" + response.getCode();
     }
 
     /** 失败日志里带上请求的是哪段动画、给哪个实体；只有请求号的话，排查时对不上是谁发的。 */
@@ -113,7 +144,8 @@ public final class MobAnimationClient implements ClientModInitializer {
     }
 
     static void resetAutomatic() {
-        // 重载后重新采集现存实体。
+        // 重载后重新采集现存实体；拒收原因可能变了，日志也重新记。
         AUTOMATIC.reset();
+        REJECTIONS.clear();
     }
 }

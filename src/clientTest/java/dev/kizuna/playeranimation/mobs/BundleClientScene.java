@@ -3,6 +3,7 @@ package dev.kizuna.playeranimation.mobs;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
@@ -20,7 +21,9 @@ final class BundleClientScene {
     private static final int CAPTURE_INTERVAL = 3;
     private static final int FRAME_COUNT = 4;
     private static final float LOOK_DOWN_DEGREES = 25;
+    private static final Duration CAPTURE_WAIT_LIMIT = Duration.ofSeconds(60);
     private final CompletableFuture<Void> prepared;
+    private long captureWaitStartedAt = -1;
     private int ticks;
     private int usingTicks;
     private int frames;
@@ -42,7 +45,18 @@ final class BundleClientScene {
         });
     }
 
+    void awaitCapture() {
+        // 截图回调在显存拷贝后才到，负载高时可能跨很多 tick；这段时间不计入场景 tick 上限，另设墙钟上限。
+        long now = System.nanoTime();
+        if (captureWaitStartedAt < 0) {
+            captureWaitStartedAt = now;
+        } else if (now - captureWaitStartedAt > CAPTURE_WAIT_LIMIT.toNanos()) {
+            throw new IllegalStateException("收纳袋截图回调超时");
+        }
+    }
+
     boolean ready(Minecraft client) {
+        captureWaitStartedAt = -1;
         if (++ticks > TIMEOUT_TICKS) {
             throw new IllegalStateException("收纳袋使用或截图超时");
         }
