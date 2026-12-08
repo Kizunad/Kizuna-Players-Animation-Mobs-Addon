@@ -5,19 +5,24 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Random;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class MobIdlePosesTest {
     private static final String ROOT = "assets/kizuna_players_animation/";
     private static final int DRAWS = 64;
-    private static final List<String> POSES = List.of("akimbo", "arms_crossed", "squat", "hands_behind", "lean_counter");
+    private static final int PEOPLE = 2000;
     private static final List<String> CAMPFIRE = List.of("campfire_sit_down", "campfire_warm_loop",
             "campfire_hands_in_sleeves", "campfire_sleeves_loop", "campfire_stand_up", "campfire_stand_up_quick");
 
@@ -42,17 +47,18 @@ final class MobIdlePosesTest {
     }
 
     @Test
-    void builtInPosesAndCampfireAreAllInTheIndexForBothSkeletons() {
-        // 本附属自带的通用池、柜台和火边各段，玩家版和村民骨架版都要在索引里，而且两版一样长。
-        for (String pose : POSES) {
-            for (String clip : List.of(MobIdlePoses.enter(pose), MobIdlePoses.loop(pose), MobIdlePoses.exit(pose))) {
-                assertSameLength(clip);
-            }
+    void builtInCalmGuardTalkAndCampfireClipsExistForBothSkeletons() {
+        // 本附属自带的平和待机（垂手站和五种姿态的进、循环、出）、抬拳放拳、说话手势、火边各段：玩家版和村民骨架版都要在索引里，
+        // 而且两版一样长（同一份排段两种骨架都对得上）。
+        List<String> clips = new ArrayList<>(CAMPFIRE);
+        clips.add(MobIdlePoses.calmLoop(MobIdlePoses.HANDS_DOWN));
+        for (String calm : MobIdlePoses.CALM_CHOICES) {
+            clips.addAll(List.of(MobIdlePoses.calmEnter(calm), MobIdlePoses.calmLoop(calm), MobIdlePoses.calmExit(calm)));
         }
-        CAMPFIRE.forEach(MobIdlePosesTest::assertSameLength);
-        // 和改成读索引之前写死的刻数一致：站姿进 10、出 9，坐下 24、起身 20、快版 15、收袖 16。
-        assertEquals(10, MobClipIndex.ticks("idle_akimbo_enter").orElseThrow());
-        assertEquals(9, MobClipIndex.ticks("idle_akimbo_exit").orElseThrow());
+        clips.addAll(List.of("calm_guard_up", "calm_guard_down"));
+        MobIdlePoses.TALK_GESTURES.forEach(name -> clips.add(MobIdlePoses.gesture(name)));
+        clips.forEach(MobIdlePosesTest::assertSameLength);
+        // 和改成读索引之前写死的刻数一致：坐下 24、起身 20、快版 15、收袖 16。
         assertEquals(24, MobClipIndex.ticks("campfire_sit_down").orElseThrow());
         assertEquals(20, MobClipIndex.ticks("campfire_stand_up").orElseThrow());
         assertEquals(15, MobClipIndex.ticks("campfire_stand_up_quick").orElseThrow());
@@ -66,24 +72,58 @@ final class MobIdlePosesTest {
     }
 
     @Test
-    void namingConventionForWorkAndGestures() {
+    void namingConventionForWorkCalmAndGestures() {
         assertEquals("idle_seer_divine_enter", MobIdlePoses.enter("seer_divine"));
         assertEquals("idle_seer_divine", MobIdlePoses.loop("seer_divine"));
         assertEquals("idle_seer_divine_exit", MobIdlePoses.exit("seer_divine"));
         assertEquals("idle_seer_divine_exit_quick", MobIdlePoses.quickExit("seer_divine"));
         assertEquals("gesture_sleeve_pinch", MobIdlePoses.gesture("sleeve_pinch"));
+        assertEquals("calm_belt_enter", MobIdlePoses.calmEnter("belt"));
+        assertEquals("calm_belt", MobIdlePoses.calmLoop("belt"));
+        assertEquals("calm_belt_exit", MobIdlePoses.calmExit("belt"));
     }
 
     @Test
     void choiceNeverRepeatsThePreviousPoseWhenThereIsAnother() {
-        var pool = List.of("akimbo", "arms_crossed", "squat", "hands_behind");
+        var pool = List.of("lean_counter", "squat");
         for (int draw = -DRAWS; draw < DRAWS; draw++) {
             assertNotEquals("squat", MobIdlePoses.choose(pool, "squat", draw));
         }
         // 只指定了一种就一直是它。
         for (int draw = -DRAWS; draw < DRAWS; draw++) {
-            assertEquals("arms_crossed", MobIdlePoses.choose(List.of("arms_crossed"), "arms_crossed", draw));
+            assertEquals("lean_counter", MobIdlePoses.choose(List.of("lean_counter"), "lean_counter", draw));
         }
+    }
+
+    @Test
+    void everyoneGetsTwoStableCalmPosesSpreadOverTheVillage() {
+        // 没指定姿态的人按 UUID 取两种不同的；同一个人每次都一样；一村人散在五种里，不全村一个样。
+        var counts = new HashMap<String, Integer>();
+        var random = new Random(7);
+        for (int person = 0; person < PEOPLE; person++) {
+            var id = new UUID(random.nextLong(), random.nextLong());
+            var calms = MobIdlePoses.assigned(id);
+            assertEquals(2, calms.size());
+            assertNotEquals(calms.get(0), calms.get(1));
+            assertEquals(calms, MobIdlePoses.assigned(new UUID(id.getMostSignificantBits(), id.getLeastSignificantBits())));
+            calms.forEach(calm -> counts.merge(calm, 1, Integer::sum));
+        }
+        assertEquals(MobIdlePoses.CALM_CHOICES.size(), counts.size());
+        for (var count : counts.values()) {
+            // 每种约占 2/5（一人两种）；各种至少一成半，说明没有偏到某几种。
+            assertTrue(count > PEOPLE * 0.15 * 2, counts.toString());
+        }
+    }
+
+    @Test
+    void calmPosesTakeTurnsAndASingleOneStays() {
+        var two = List.of("akimbo", "sleeves");
+        assertEquals("akimbo", MobIdlePoses.nextCalm(two, null));
+        assertEquals("sleeves", MobIdlePoses.nextCalm(two, "akimbo"));
+        assertEquals("akimbo", MobIdlePoses.nextCalm(two, "sleeves"));
+        assertEquals("belt", MobIdlePoses.nextCalm(List.of("belt"), "belt"));
+        // 只指定了垂手站的一直垂手站着。
+        assertNull(MobIdlePoses.nextCalm(List.of(MobIdlePoses.HANDS_DOWN), null));
     }
 
     private static void assertSameLength(String clip) {

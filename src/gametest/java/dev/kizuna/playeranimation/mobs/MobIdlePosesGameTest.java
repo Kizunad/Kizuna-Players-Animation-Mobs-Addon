@@ -11,12 +11,22 @@ import net.minecraft.world.entity.npc.villager.Villager;
 
 public final class MobIdlePosesGameTest {
     private static final BlockPos SPOT = new BlockPos(1, 1, 1);
-    // 剧本演员到场 20 tick 后摆，站姿进入段 10 tick、坐下 24 tick；留几 tick 余量再检查。
+    private static final BlockPos FAR = new BlockPos(3, 1, 3);
+    // 剧本演员到场 1 s 后摆专门活计，站姿进入段 12 tick、坐下 24 tick；留几 tick 余量再检查。
     private static final int STANDING_HELD = 40;
     private static final int SEATED_WARMING = 60;
     private static final int SLEEVES_SETTLED = 20;
+    // 有 AI 的村民生成时可能在半空，落地一秒后再逐 tick 查。
+    private static final int LANDED = 20;
+    // 到场两三 tick 就该在平和待机里。
+    private static final int SETTLED = 3;
+    // 没活计的演员先垂手站 3 s，再进自己的平和姿态。
+    private static final int OWN_POSE_HELD = 100;
+    // 挨打后 3 s 内算打斗，再 3 s 没事才放拳。
+    private static final int COMBAT_AFTER_HIT = 60;
     private static final int GENERIC_TIMEOUT = 300;
-    private static final int SCRIPTED_TIMEOUT = 120;
+    private static final int GENERIC_WATCHED = GENERIC_TIMEOUT - 20;
+    private static final int SCRIPTED_TIMEOUT = 220;
     private static final float HIT = 1;
     // 测试用的剪辑长度（只登记给 MobClipIndex，不进 PA 的索引）；剧本演员到场 20 tick 后开始摆。
     private static final int TEST_GESTURE = 12;
@@ -25,27 +35,201 @@ public final class MobIdlePosesGameTest {
     private static final int TEST_EXIT = 8;
     private static final int TEST_QUICK = 5;
     private static final int SCRIPTED_START = 21;
-    private static final int STAND_EXIT = 9;
     private static final float TURN = 90;
 
+    // ------------------------------------------------------------------ 平和待机
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void scriptedActorStandsCalmNotInGuard(GameTestHelper context) {
+        // 剧情请来、关了 AI、什么标签都没打的村民：到场就是平和站姿，不是拳架（自动层的 stance_idle 被盖住）。
+        var villager = actor(context);
+        context.runAtTickTime(SETTLED, () -> {
+            assertCalm(context, villager, "calm_hands_down_robed");
+            context.succeed();
+        });
+    }
+
     @GameTest(maxTicks = GENERIC_TIMEOUT)
-    public void stillVillagerTakesARandomPose(GameTestHelper context) {
-        // 有 AI 的村民站定一阵就从通用池里挑一种摆；腿速清零让它待在原地。
+    public void stillVillagerNeverShowsTheGuard(GameTestHelper context) {
+        // 有 AI 的村民站定：每一 tick 都在播某一段平和待机（垂手、或进出、摆着自己的姿态），没有一 tick 空着露出拳架。
         var villager = context.spawn(EntityTypes.VILLAGER, SPOT);
         villager.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
-        context.succeedWhen(() -> context.assertTrue(playing(villager).stream().anyMatch(id ->
-                        id.startsWith("idle_") && id.endsWith("_enter_robed")),
-                "站定的村民没有进入日常姿态，实际 " + playing(villager)));
+        // 收尾也放在这同一个每 tick 回调里：另起 runAtTickTime 收尾的话，同一 tick 两个回调先后不定，
+        // 先收尾就会把村民清走，后跑的检查读到「没登记」。
+        int[] watched = {0};
+        context.onEachTick(() -> {
+            if (villager.tickCount > LANDED && villager.onGround()) {
+                assertCalm(context, villager, null);
+            }
+            if (++watched[0] == GENERIC_WATCHED) {
+                context.succeed();
+            }
+        });
     }
 
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)
-    public void hitStopsStandingPoseInTheSameTick(GameTestHelper context) {
-        var villager = scripted(context, "akimbo");
-        context.runAtTickTime(STANDING_HELD, () -> {
-            context.assertTrue(playing(villager).contains("idle_akimbo_robed"),
-                    "叉腰没有进入循环，实际 " + playing(villager) + state(villager));
+    public void hitRaisesGuardAndCalmsDownLater(GameTestHelper context) {
+        // 被打：同一 tick 抬拳；抬完停下本控制器，露出拳架；没人再打、没目标一阵后放拳，回到平和站姿。
+        var villager = actor(context);
+        int up = MobClipIndex.ticks("calm_guard_up_robed").orElseThrow();
+        int down = MobClipIndex.ticks("calm_guard_down_robed").orElseThrow();
+        context.runAtTickTime(SETTLED, () -> {
             villager.hurtServer(context.getLevel(), context.getLevel().damageSources().generic(), HIT);
-            context.assertTrue(playing(villager).stream().noneMatch(id -> id.startsWith("idle_")),
+            context.assertTrue(playing(villager).equals(List.of("calm_guard_up_robed")),
+                    "挨打的同一 tick 没有抬拳，实际 " + playing(villager) + state(villager));
+        });
+        context.runAtTickTime(SETTLED + up + 2, () -> context.assertTrue(
+                playing(villager).isEmpty() && MobIdlePoses.stay(villager).phase == MobIdlePoses.Phase.FIGHTING,
+                "抬完拳没有交给拳架，实际 " + playing(villager) + state(villager)));
+        context.runAtTickTime(SETTLED + COMBAT_AFTER_HIT + MobIdlePoses.CALM_DOWN_TICKS + down + 6, () -> {
+            assertCalm(context, villager, "calm_hands_down_robed");
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void targetHoldsGuardUntilItIsGone(GameTestHelper context) {
+        // 约打：有目标就一直是拳架（打斗的那一层），目标撤了一阵才放拳回平和。
+        var fighter = actor(context);
+        var opponent = context.spawnWithNoFreeWill(EntityTypes.VILLAGER, FAR);
+        opponent.setNoAi(true /* noAi */);
+        int down = MobClipIndex.ticks("calm_guard_down_robed").orElseThrow();
+        context.runAtTickTime(SETTLED, () -> fighter.setTarget(opponent));
+        context.runAtTickTime(SETTLED + 40, () -> {
+            context.assertTrue(playing(fighter).isEmpty(),
+                    "有目标时还在播平和待机，实际 " + playing(fighter) + state(fighter));
+            fighter.setTarget(null);
+        });
+        context.runAtTickTime(SETTLED + 40 + MobIdlePoses.CALM_DOWN_TICKS + 2, () -> context.assertTrue(
+                playing(fighter).equals(List.of("calm_guard_down_robed")),
+                "目标撤了没有放拳，实际 " + playing(fighter) + state(fighter)));
+        context.runAtTickTime(SETTLED + 40 + MobIdlePoses.CALM_DOWN_TICKS + down + 4, () -> {
+            assertCalm(context, fighter, "calm_hands_down_robed");
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void assignedPoseIsEnteredFromHandsDownAndHeld(GameTestHelper context) {
+        // 剧情指定背手的人：从垂手站进背手，只指定一种就一直背着手。
+        var villager = actor(context);
+        villager.addTag(MobIdlePoses.CALM_PREFIX + "hands_behind");
+        context.runAtTickTime(OWN_POSE_HELD, () -> {
+            context.assertTrue(playing(villager).equals(List.of("calm_hands_behind_robed")),
+                    "没有背手，实际 " + playing(villager) + state(villager));
+            context.assertTrue(MobIdlePoses.stay(villager).until == Long.MAX_VALUE, "只指定一种姿态时不该到点换");
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void oldStandingPoseTagsAreTakenByCalmPoses(GameTestHelper context) {
+        // 旧的 idle.arms_crossed（老剪辑锚在拳架上）改由平和姿态的抱臂接。
+        var villager = actor(context);
+        villager.addTag(MobIdlePoses.TAG_PREFIX + "arms_crossed");
+        context.runAtTickTime(OWN_POSE_HELD, () -> {
+            context.assertTrue(playing(villager).equals(List.of("calm_arms_folded_robed")),
+                    "旧标签没有换成平和抱臂，实际 " + playing(villager) + state(villager));
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void talkGesturesThenReturnsToOwnPose(GameTestHelper context) {
+        // 搭话：从叉腰收回垂手站，播一个说话手势，说完再叉回腰。
+        var villager = actor(context);
+        villager.addTag(MobIdlePoses.CALM_PREFIX + "akimbo");
+        int exit = MobClipIndex.ticks("calm_akimbo_exit_robed").orElseThrow();
+        int enter = MobClipIndex.ticks("calm_akimbo_enter_robed").orElseThrow();
+        int longest = MobIdlePoses.TALK_GESTURES.stream()
+                .mapToInt(name -> MobClipIndex.ticks("gesture_" + name + "_robed").orElseThrow()).max().orElseThrow();
+        context.runAtTickTime(OWN_POSE_HELD, () -> {
+            context.assertTrue(playing(villager).equals(List.of("calm_akimbo_robed")),
+                    "没有叉腰，实际 " + playing(villager) + state(villager));
+            villager.addTag(MobIdlePoses.TALK_TAG);
+        });
+        context.runAtTickTime(OWN_POSE_HELD + 2, () -> context.assertTrue(
+                playing(villager).equals(List.of("calm_akimbo_exit_robed")),
+                "搭话没有先收手，实际 " + playing(villager) + state(villager)));
+        context.runAtTickTime(OWN_POSE_HELD + exit + 3, () -> context.assertTrue(
+                playing(villager).size() == 1 && playing(villager).getFirst().startsWith("gesture_talk_"),
+                "收手后没有说话手势，实际 " + playing(villager) + state(villager)));
+        context.runAtTickTime(OWN_POSE_HELD + exit + longest + enter + 4, () -> {
+            context.assertTrue(playing(villager).equals(List.of("calm_akimbo_robed")),
+                    "说完没有回到叉腰，实际 " + playing(villager) + state(villager));
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void talkWithAGestureInTheSameTickPlaysOnlyThatGesture(GameTestHelper context) {
+        // 剧情给东西那一下：同一 tick 打交谈和手势，只播点名的手势，不再加说话手势；播完回垂手站。
+        MobClipIndex.registerForTest("gesture_test_give_robed", TEST_GESTURE);
+        var villager = actor(context);
+        context.runAtTickTime(SETTLED, () -> {
+            villager.addTag(MobIdlePoses.TALK_TAG);
+            villager.addTag(MobIdlePoses.GESTURE_PREFIX + "test_give");
+        });
+        context.runAtTickTime(SETTLED + 2, () -> context.assertTrue(
+                playing(villager).equals(List.of("gesture_test_give_robed")),
+                "没有播点名的手势，实际 " + playing(villager) + state(villager)));
+        context.runAtTickTime(SETTLED + TEST_GESTURE + 3, () -> {
+            assertCalm(context, villager, "calm_hands_down_robed");
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void playerSkeletonActorUsesPlayerClips(GameTestHelper context) {
+        // 穿专属皮肤（客户端按玩家几何画）的剧情人物播玩家版；不是村民的要打平和标签才管，灾厄村民用村民骨架版。
+        var trader = context.spawnWithNoFreeWill(EntityTypes.WANDERING_TRADER, SPOT);
+        trader.setNoAi(true /* noAi */);
+        trader.addTag(MobIdlePoses.PLAYER_SKELETON_TAG);
+        var swordsman = context.spawnWithNoFreeWill(EntityTypes.VINDICATOR, FAR);
+        swordsman.setNoAi(true /* noAi */);
+        swordsman.addTag(MobIdlePoses.CALM_TAG);
+        context.runAtTickTime(SETTLED, () -> {
+            assertCalm(context, trader, "calm_hands_down");
+            assertCalm(context, swordsman, "calm_hands_down_robed");
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void untaggedMonsterIsLeftAlone(GameTestHelper context) {
+        // 没打标签的灾厄村民、僵尸不归平和待机管，照旧是自动层的拳架。
+        var pillager = context.spawnWithNoFreeWill(EntityTypes.PILLAGER, SPOT);
+        pillager.setNoAi(true /* noAi */);
+        context.runAtTickTime(SETTLED + 2, () -> {
+            context.assertTrue(playing(pillager).isEmpty() && MobIdlePoses.stay(pillager) == null,
+                    "没标签的也管了，实际 " + playing(pillager) + state(pillager));
+            context.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------ 专门活计
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void specifiedWorkIsTheOnlyOneUsed(GameTestHelper context) {
+        // 剧情指定撑柜台的摊主只撑柜台，而且一直撑着。
+        var villager = scripted(context, "lean_counter");
+        context.runAtTickTime(STANDING_HELD, () -> {
+            context.assertTrue(playing(villager).equals(List.of("idle_lean_counter_robed")),
+                    "指定撑柜台的演员摆了别的，实际 " + playing(villager) + state(villager));
+            context.assertTrue(MobIdlePoses.stay(villager).until == Long.MAX_VALUE, "只指定一种活计时不该到点换");
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void hitStopsWorkInTheSameTick(GameTestHelper context) {
+        // 摆着没有快版退出段的活计挨打：同一 tick 停下，露出拳架。
+        var villager = scripted(context, "lean_counter");
+        context.runAtTickTime(STANDING_HELD, () -> {
+            context.assertTrue(playing(villager).contains("idle_lean_counter_robed"),
+                    "撑柜台没有进入循环，实际 " + playing(villager) + state(villager));
+            villager.hurtServer(context.getLevel(), context.getLevel().damageSources().generic(), HIT);
+            context.assertTrue(playing(villager).isEmpty(),
                     "挨打的同一 tick 没有收手，实际 " + playing(villager) + state(villager));
             context.succeed();
         });
@@ -66,14 +250,13 @@ public final class MobIdlePosesGameTest {
 
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)
     public void tradingWhileSeatedTucksHandsIntoSleeves(GameTestHelper context) {
-        // 站着的交易时播递东西；坐在火边的收手入袖，抱着袖接着坐。
+        // 坐在火边的交易时收手入袖，抱着袖接着坐。
         var villager = scripted(context, "campfire");
         var customer = context.makeMockServerPlayerInLevel();
-        context.runAtTickTime(SEATED_WARMING, () -> {
-            villager.setTradingPlayer(customer);
-            context.assertTrue(playing(villager).equals(List.of("campfire_hands_in_sleeves_robed")),
-                    "坐着被交易打断没有收手入袖，实际 " + playing(villager) + state(villager));
-        });
+        context.runAtTickTime(SEATED_WARMING, () -> villager.setTradingPlayer(customer));
+        context.runAtTickTime(SEATED_WARMING + 1, () -> context.assertTrue(
+                playing(villager).equals(List.of("campfire_hands_in_sleeves_robed")),
+                "坐着被交易打断没有收手入袖，实际 " + playing(villager) + state(villager)));
         context.runAtTickTime(SEATED_WARMING + SLEEVES_SETTLED, () -> {
             context.assertTrue(playing(villager).equals(List.of("campfire_sleeves_loop_robed")),
                     "收手入袖后没有抱袖坐，实际 " + playing(villager) + state(villager));
@@ -97,35 +280,10 @@ public final class MobIdlePosesGameTest {
     }
 
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)
-    public void specifiedPoseIsTheOnlyPoseUsed(GameTestHelper context) {
-        // 剧情指定抱臂的演员只摆抱臂，而且一直摆着，不换别的。
-        var villager = scripted(context, "arms_crossed");
-        context.runAtTickTime(STANDING_HELD, () -> {
-            context.assertTrue(playing(villager).equals(List.of("idle_arms_crossed_robed")),
-                    "指定抱臂的演员摆了别的，实际 " + playing(villager) + state(villager));
-            context.assertTrue(MobIdlePoses.stay(villager).until == Long.MAX_VALUE, "只指定一种姿态时不该到点换");
-            context.succeed();
-        });
-    }
-
-    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
-    public void taggedPlayerModelActorUsesPlayerClips(GameTestHelper context) {
-        // 不是村民、流浪商人的（例如玩家模型的角色）用玩家版；卫道士白天不着火，不会自己挨烧打断。
-        var actor = context.spawnWithNoFreeWill(EntityTypes.VINDICATOR, SPOT);
-        actor.setNoAi(true /* noAi */);
-        actor.addTag(MobIdlePoses.TAG_PREFIX + "hands_behind");
-        context.runAtTickTime(STANDING_HELD, () -> {
-            context.assertTrue(playing(actor).equals(List.of("idle_hands_behind")),
-                    "实际 " + playing(actor) + state(actor));
-            context.succeed();
-        });
-    }
-
-    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
     public void gestureOverWorkResumesTheLoopAndLocksFacing(GameTestHelper context) {
         // 摆着活计时点名一个手势：盖在循环上播，长度按索引；期间朝向锁在开始那刻；播完接回循环，不退出。
         MobClipIndex.registerForTest("gesture_test_nod_robed", TEST_GESTURE);
-        var villager = scripted(context, "akimbo");
+        var villager = scripted(context, "lean_counter");
         float[] facing = new float[1];
         context.runAtTickTime(STANDING_HELD, () -> {
             facing[0] = villager.getYRot();
@@ -141,8 +299,8 @@ public final class MobIdlePosesGameTest {
         context.runAtTickTime(STANDING_HELD + 3, () -> context.assertTrue(villager.getYRot() == facing[0],
                 "手势期间朝向没锁住，实际 " + villager.getYRot() + "，开始时 " + facing[0]));
         context.runAtTickTime(STANDING_HELD + TEST_GESTURE + 2, () -> {
-            context.assertTrue(playing(villager).equals(List.of("idle_akimbo_robed")),
-                    "手势播完没接回叉腰循环，实际 " + playing(villager) + state(villager));
+            context.assertTrue(playing(villager).equals(List.of("idle_lean_counter_robed")),
+                    "手势播完没接回撑柜台循环，实际 " + playing(villager) + state(villager));
             context.succeed();
         });
     }
@@ -152,7 +310,7 @@ public final class MobIdlePosesGameTest {
         // 第一个还在播时又点一个：排在后面，第一个播满才接第二个。
         MobClipIndex.registerForTest("gesture_test_first_robed", TEST_GESTURE);
         MobClipIndex.registerForTest("gesture_test_second_robed", TEST_GESTURE);
-        var villager = scripted(context, "akimbo");
+        var villager = scripted(context, "lean_counter");
         context.runAtTickTime(STANDING_HELD, () -> villager.addTag(MobIdlePoses.GESTURE_PREFIX + "test_second"));
         context.runAtTickTime(STANDING_HELD + 1, () -> villager.addTag(MobIdlePoses.GESTURE_PREFIX + "test_first"));
         context.runAtTickTime(STANDING_HELD + TEST_GESTURE - 1, () -> context.assertTrue(
@@ -187,20 +345,21 @@ public final class MobIdlePosesGameTest {
 
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)
     public void dataOnlyWorkUsesIndexLengthsAndQuickExitOnHit(GameTestHelper context) {
-        // 不在本附属 Java 里的活计（名字只在标签和索引里）：三段按索引的长度排，挨打播快版退出段，播完停下。
-        MobClipIndex.registerForTest("idle_test_sit_enter", TEST_ENTER);
-        MobClipIndex.registerForTest("idle_test_sit", TEST_LOOP);
-        MobClipIndex.registerForTest("idle_test_sit_exit", TEST_EXIT);
-        MobClipIndex.registerForTest("idle_test_sit_exit_quick", TEST_QUICK);
+        // 不在本附属 Java 里的活计（名字只在标签和索引里）：三段按索引的长度排，挨打播快版退出段，播完露出拳架。
+        MobClipIndex.registerForTest("idle_test_sit_enter_robed", TEST_ENTER);
+        MobClipIndex.registerForTest("idle_test_sit_robed", TEST_LOOP);
+        MobClipIndex.registerForTest("idle_test_sit_exit_robed", TEST_EXIT);
+        MobClipIndex.registerForTest("idle_test_sit_exit_quick_robed", TEST_QUICK);
         var actor = context.spawnWithNoFreeWill(EntityTypes.VINDICATOR, SPOT);
         actor.setNoAi(true /* noAi */);
         actor.addTag(MobIdlePoses.TAG_PREFIX + "test_sit");
         context.runAtTickTime(SCRIPTED_START + TEST_ENTER - 2, () -> context.assertTrue(
-                playing(actor).equals(List.of("idle_test_sit_enter")), "进入段没按索引长度播，实际 " + playing(actor) + state(actor)));
+                playing(actor).equals(List.of("idle_test_sit_enter_robed")),
+                "进入段没按索引长度播，实际 " + playing(actor) + state(actor)));
         context.runAtTickTime(SCRIPTED_START + TEST_ENTER + 2, () -> {
-            context.assertTrue(playing(actor).equals(List.of("idle_test_sit")), "没进循环，实际 " + playing(actor) + state(actor));
+            context.assertTrue(playing(actor).equals(List.of("idle_test_sit_robed")), "没进循环，实际 " + playing(actor) + state(actor));
             actor.hurtServer(context.getLevel(), context.getLevel().damageSources().generic(), HIT);
-            context.assertTrue(playing(actor).equals(List.of("idle_test_sit_exit_quick")),
+            context.assertTrue(playing(actor).equals(List.of("idle_test_sit_exit_quick_robed")),
                     "挨打的同一 tick 没播快版退出，实际 " + playing(actor) + state(actor));
         });
         context.runAtTickTime(SCRIPTED_START + TEST_ENTER + 2 + TEST_QUICK + 2, () -> {
@@ -211,28 +370,31 @@ public final class MobIdlePosesGameTest {
 
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)
     public void removingTheTagPlaysTheExitThenLetsGo(GameTestHelper context) {
-        // 剧本撤掉活计标签：播退出段，播完停下、不再管。
-        var villager = scripted(context, "akimbo");
-        context.runAtTickTime(STANDING_HELD, () -> villager.removeTag(MobIdlePoses.TAG_PREFIX + "akimbo"));
+        // 剧本撤掉不是村民的人的活计标签：播退出段，播完停下、不再管。
+        var actor = context.spawnWithNoFreeWill(EntityTypes.VINDICATOR, SPOT);
+        actor.setNoAi(true /* noAi */);
+        actor.addTag(MobIdlePoses.TAG_PREFIX + "lean_counter");
+        int exit = MobClipIndex.ticks("idle_lean_counter_exit_robed").orElseThrow();
+        context.runAtTickTime(STANDING_HELD, () -> actor.removeTag(MobIdlePoses.TAG_PREFIX + "lean_counter"));
         context.runAtTickTime(STANDING_HELD + 2, () -> context.assertTrue(
-                playing(villager).equals(List.of("idle_akimbo_exit_robed")), "撤标签没播退出段，实际 " + playing(villager)
-                        + state(villager)));
-        context.runAtTickTime(STANDING_HELD + 2 + STAND_EXIT + 2, () -> {
-            context.assertTrue(playing(villager).isEmpty() && MobIdlePoses.stay(villager) == null,
-                    "退出段播完没放手，实际 " + playing(villager) + state(villager));
+                playing(actor).equals(List.of("idle_lean_counter_exit_robed")), "撤标签没播退出段，实际 " + playing(actor)
+                        + state(actor)));
+        context.runAtTickTime(STANDING_HELD + 2 + exit + 3, () -> {
+            context.assertTrue(playing(actor).isEmpty() && MobIdlePoses.stay(actor) == null,
+                    "退出段播完没放手，实际 " + playing(actor) + state(actor));
             context.succeed();
         });
     }
 
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)
     public void gestureAloneWorksWithoutAnyPose(GameTestHelper context) {
-        // 没摆活计的演员也能点名手势，播完放手。
-        MobClipIndex.registerForTest("gesture_test_alone", TEST_GESTURE);
+        // 没打别的标签的演员也能点名手势，播完放手。
+        MobClipIndex.registerForTest("gesture_test_alone_robed", TEST_GESTURE);
         var actor = context.spawnWithNoFreeWill(EntityTypes.VINDICATOR, SPOT);
         actor.setNoAi(true /* noAi */);
         context.runAtTickTime(2, () -> actor.addTag(MobIdlePoses.GESTURE_PREFIX + "test_alone"));
-        context.runAtTickTime(4, () -> context.assertTrue(playing(actor).equals(List.of("gesture_test_alone")),
-                "没有活计的演员没播手势，实际 " + playing(actor) + state(actor)));
+        context.runAtTickTime(4, () -> context.assertTrue(playing(actor).equals(List.of("gesture_test_alone_robed")),
+                "没有标签的演员没播手势，实际 " + playing(actor) + state(actor)));
         context.runAtTickTime(4 + TEST_GESTURE + 2, () -> {
             context.assertTrue(playing(actor).isEmpty() && MobIdlePoses.stay(actor) == null,
                     "手势播完没放手，实际 " + playing(actor) + state(actor));
@@ -243,21 +405,48 @@ public final class MobIdlePosesGameTest {
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)
     public void playerSkeletonVillagerUsesPlayerClips(GameTestHelper context) {
         // 穿了专属皮肤、换成玩家骨架的村民播玩家版。
-        var villager = scripted(context, "hands_behind");
+        var villager = scripted(context, "lean_counter");
         villager.addTag(MobIdlePoses.PLAYER_SKELETON_TAG);
         context.runAtTickTime(STANDING_HELD, () -> {
-            context.assertTrue(playing(villager).equals(List.of("idle_hands_behind")),
+            context.assertTrue(playing(villager).equals(List.of("idle_lean_counter")),
                     "实际 " + playing(villager) + state(villager));
             context.succeed();
         });
     }
 
-    private static Villager scripted(GameTestHelper context, String pose) {
-        // 剧本请来的演员没有 AI（和剧情仓请人的做法一样），靠标签指定姿态。
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void companionWithoutAHumanoidSkeletonIsIgnored(GameTestHelper context) {
+        // 剧情给随从（狼）也打了标签：没有人形骨架，不归这里管。
+        var wolf = context.spawnWithNoFreeWill(EntityTypes.WOLF, SPOT);
+        wolf.setNoAi(true /* noAi */);
+        wolf.addTag(MobIdlePoses.CALM_TAG);
+        context.runAtTickTime(SETTLED + 2, () -> {
+            context.assertTrue(playing(wolf).isEmpty() && MobIdlePoses.stay(wolf) == null,
+                    "狼也被管了，实际 " + playing(wolf) + state(wolf));
+            context.succeed();
+        });
+    }
+
+    private static Villager actor(GameTestHelper context) {
+        // 剧本请来的演员没有 AI（和剧情仓、类人仓请人的做法一样）。
         var villager = context.spawnWithNoFreeWill(EntityTypes.VILLAGER, SPOT);
         villager.setNoAi(true /* noAi */);
+        return villager;
+    }
+
+    private static Villager scripted(GameTestHelper context, String pose) {
+        var villager = actor(context);
         villager.addTag(MobIdlePoses.TAG_PREFIX + pose);
         return villager;
+    }
+
+    /** 正在播且只播一段平和待机（calm_ 开头，不是抬拳放拳）；expected 不为 null 时就是这一段。 */
+    private static void assertCalm(GameTestHelper context, LivingEntity entity, String expected) {
+        var clips = playing(entity);
+        boolean calm = clips.size() == 1 && clips.getFirst().startsWith("calm_")
+                && !clips.getFirst().startsWith("calm_guard_");
+        context.assertTrue(calm && (expected == null || clips.getFirst().equals(expected)),
+                "非战斗时不在平和待机（会露出拳架），实际 " + clips + state(entity));
     }
 
     private static List<String> playing(LivingEntity entity) {

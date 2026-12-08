@@ -80,7 +80,9 @@ public final class MobAnimationGameTest {
             entity.discard();
             context.runAtTickTime(1, () -> {
                 context.assertTrue(state.snapshot(entity.getUUID()).isEmpty(), "卸载必须清理活动请求");
-                context.assertTrue(pending.size() <= before, "卸载必须清理追踪补发");
+                // 补发队列是全局的，同批别的测试里的村民（平和待机一直在播）也会往里排，只看这只僵尸自己的。
+                context.assertTrue(pending.stream().noneMatch(pair -> target(pair).equals(entity.getUUID())),
+                        "卸载必须清理追踪补发");
                 context.succeed();
             });
         } finally {
@@ -109,5 +111,16 @@ public final class MobAnimationGameTest {
         Field field = MobAnimationServer.class.getDeclaredField(name);
         field.setAccessible(true /* flag */);
         return field;
+    }
+
+    private static Object target(Object pair) {
+        // TrackingPair 是私有 record，按第一个分量（被追踪的实体 UUID）取。
+        try {
+            var accessor = pair.getClass().getRecordComponents()[0].getAccessor();
+            accessor.setAccessible(true /* flag */);
+            return accessor.invoke(pair);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException(failure);
+        }
     }
 }

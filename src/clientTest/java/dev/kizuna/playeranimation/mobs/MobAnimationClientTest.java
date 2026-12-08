@@ -67,6 +67,7 @@ public final class MobAnimationClientTest implements ClientModInitializer {
     private static final double CAMERA_Z = 3.5;
     private static final double CAMERA_EYE_Y = 1.6;
     private static final int FOV = 48;
+    private static final double PEACE_DISTANCE = 1.35;
     private static final int VILLAGER_LEVEL = 4;
     private static final Path SCREENS = Path.of("../mob-screens");
     private static final List<String> CASES = Stream.of(List.of(
@@ -101,6 +102,7 @@ public final class MobAnimationClientTest implements ClientModInitializer {
     private PlayerAnimationHost host;
     private MobTechniqueClientScene techniqueScene;
     private BundleClientScene bundleScene;
+    private PeaceIdleClientScene peaceScene;
     private MobRecordingHost recording;
     private CompletableFuture<Void> cleaned;
 
@@ -178,6 +180,17 @@ public final class MobAnimationClientTest implements ClientModInitializer {
         cameraPlacement = new Placement(targetPlacement.x() + CAMERA_X,
                 targetPlacement.y() + CAMERA_EYE_Y - camera.getEyeHeight(),
                 targetPlacement.z() + CAMERA_Z, CAMERA_YAW, CAMERA_PITCH);
+        if (peaceScene != null) {
+            // 平和待机实拍两人并排，同一方向退远一点把两人都框进来。
+            cameraPlacement = new Placement(targetPlacement.x() + CAMERA_X * PEACE_DISTANCE,
+                    targetPlacement.y() + CAMERA_EYE_Y - camera.getEyeHeight(),
+                    targetPlacement.z() + CAMERA_Z * PEACE_DISTANCE, CAMERA_YAW, CAMERA_PITCH);
+            pinEntity(camera, cameraPlacement);
+            // 两人的排段由服务端按自己的 tick 走，这里只管取帧：还没截完的请求留着，不被下一 tick 清掉（丢一帧不要紧）。
+            boolean due = peaceScene.ready(client);
+            capture |= due && !capturing;
+            return;
+        }
         tickTechnique(client);
     }
 
@@ -511,8 +524,16 @@ public final class MobAnimationClientTest implements ClientModInitializer {
                     bundleScene.capture(client, image, SCREENS);
                     return;
                 }
-                image.writeToFile(SCREENS.resolve("vindicator_technique.png"));
-                finish(null);
+                if (peaceScene == null) {
+                    image.writeToFile(SCREENS.resolve("vindicator_technique.png"));
+                    peaceScene = new PeaceIdleClientScene(client,
+                            new Vec3(targetPlacement.x(), targetPlacement.y(), targetPlacement.z()));
+                    return;
+                }
+                if (peaceScene.capture(image, SCREENS)) {
+                    Files.writeString(SCREENS.resolve("peace_idle-timeline.txt"), peaceScene.timeline() + "\n");
+                    finish(peaceScene.failure());
+                }
                 return;
             }
             verifyAutomatic();
