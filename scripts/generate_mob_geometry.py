@@ -318,6 +318,76 @@ def golem_geometry(name, sources, template):
             "bones": list(bones.values())}
 
 
+# 四足（PA 的 quadruped 骨架，22 根骨，名字和父骨同 PA 的 QuadBoneId）。没有的部位（劫掠兽的耳、尾）留空骨。
+QUADRUPED_BONES = (
+    ("root", None), ("hips", "root"), ("chest", "hips"),
+    ("neck", "chest"), ("head", "neck"), ("jaw", "head"), ("l_ear", "head"), ("r_ear", "head"),
+    ("tail_a", "hips"), ("tail_b", "tail_a"),
+    *[(f"{side}_{leg}_{segment}", parent)
+      for side in ("l", "r") for leg in ("fore", "hind")
+      for segment, parent in (("upper", "chest" if leg == "fore" else "hips"),
+                              ("lower", f"{side}_{leg}_upper"), ("foot", f"{side}_{leg}_lower"))],
+)
+
+# 劫掠兽 26.2（RavagerModel）：脚底 0，背高 36。原版 body 是两块（绕 X 转 90° 平放）：前块（z -8..8）归胸，后块（z 8..21）归胯，
+# 不另切。四条腿各一整块 37 高，按膝、腕切成上段 20–37、下段 4–20、蹄 0–4。neck、head、mouth 的枢轴照原版部件原点，
+# 原版底姿的转角可以一一对上。枢轴是 PA JSON 坐标（右侧 +X，头朝 -Z）。
+RAVAGER = {
+    "texture": (128, 128),
+    "leg": (("upper", 20, None), ("lower", 4, 20), ("foot", None, 4)),
+    "pivots": {"root": (0, 0, 0), "hips": (0, 30, 18), "chest": (0, 26, 8),
+               "neck": (0, 31, 5.5), "head": (0, 15, -11.5), "jaw": (0, 17, -9.5),
+               "r_ear": (4, 33, -20), "l_ear": (-4, 33, -20), "tail_a": (0, 32, 21), "tail_b": (0, 32, 27),
+               "fore": (8, 37, -5), "hind": (8, 37, 18), "lower": 20, "foot": 4},
+    # 原版 body 前块转平后在模型坐标的高度区间是 17–33（未转），后块 4–17；中线以上归胸。
+    "chest_above": 17,
+}
+
+
+def ravager_split(part, low, high):
+    """劫掠兽按部件路径分骨；接口同 boxes。"""
+    leaf = part.rsplit("/", 1)[-1]
+    if leaf == "mouth":
+        return [("jaw", low, high)]
+    if leaf in ("head", "right_horn", "left_horn"):
+        return [("head", low, high)]
+    if leaf == "neck":
+        return [("neck", low, high)]
+    if leaf == "body":
+        return [("chest" if (low[1] + high[1]) / 2 > RAVAGER["chest_above"] else "hips", low, high)]
+    side = "r" if leaf.startswith("right") else "l"
+    leg = "fore" if "front" in leaf else "hind"
+    result = []
+    for segment, a, b in RAVAGER["leg"]:
+        a = low[1] if a is None else max(a, low[1])
+        b = high[1] if b is None else min(b, high[1])
+        if a < b:
+            result.append((f"{side}_{leg}_{segment}", (low[0], a, low[2]), (high[0], b, high[2])))
+    return result
+
+
+def ravager_geometry(sources):
+    pivots = RAVAGER["pivots"]
+    bones = {}
+    for name, parent in QUADRUPED_BONES:
+        if name in pivots:
+            pivot = list(pivots[name])
+        else:
+            side, leg, segment = name.split("_")
+            x, y, z = pivots[leg]
+            pivot = [x if side == "r" else -x, y if segment == "upper" else pivots[segment], z]
+        bone = {"name": name, "pivot": pivot}
+        if parent:
+            bone["parent"] = parent
+        bones[name] = bone
+    width, height = RAVAGER["texture"]
+    for source in sources["ravager"]:
+        append_cube(bones, source, "ravager", width, height, split=ravager_split)
+    return {"description": {"identifier": "geometry.mob.ravager", "texture_width": width,
+                            "texture_height": height},
+            "bones": list(bones.values())}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kpa-dir",type=Path,default=ROOT.parent/"Kizuna-Players-Animation")
@@ -330,7 +400,8 @@ def main():
     names = ("zombie","skeleton","wither_skeleton","piglin","villager","illager","zombie_villager",
              "drowned","drowned_overlay","stray_overlay","witch","bogged","bogged_overlay","parched")
     document = {"format_version":"1.12.0","minecraft:geometry":[geometry(n,sources,template) for n in names]
-                + [golem_geometry(n,sources,template) for n in GOLEMS]}
+                + [golem_geometry(n,sources,template) for n in GOLEMS]
+                + [ravager_geometry(sources)]}
     content = json.dumps(document,ensure_ascii=False,indent=2)+"\n"
     if args.check:
         if OUTPUT.read_text() != content:

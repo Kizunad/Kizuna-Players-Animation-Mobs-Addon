@@ -34,6 +34,38 @@ final class GolemClientCases {
         CASES = List.copyOf(cases);
     }
 
+    static final FramedClientCases FRAMED = new FramedClientCases() {
+        @Override
+        public boolean matches(String name) {
+            return GolemClientCases.matches(name);
+        }
+
+        @Override
+        public String animation(String name) {
+            return GolemClientCases.animation(name);
+        }
+
+        @Override
+        public int frames(String name) {
+            return GolemClientCases.frames(name);
+        }
+
+        @Override
+        public double distance(String name) {
+            return GolemClientCases.distance(name);
+        }
+
+        @Override
+        public boolean sideView() {
+            return false;
+        }
+
+        @Override
+        public LivingEntity create(Minecraft client, String name) {
+            return GolemClientCases.create(client, name);
+        }
+    };
+
     private GolemClientCases() { }
 
     static List<String> names() {

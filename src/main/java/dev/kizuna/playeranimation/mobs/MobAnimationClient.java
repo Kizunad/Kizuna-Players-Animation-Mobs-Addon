@@ -37,12 +37,14 @@ public final class MobAnimationClient implements ClientModInitializer {
         LOG.info("生物动画附属已连接 PA 字节入口");
     }
 
-    static void registerGeometry(String geometryId, byte[] geometryJson, List<String> entityTypes, String overlayId) {
+    static void registerGeometry(String geometryId, byte[] geometryJson, List<String> entityTypes, String overlayId,
+                                 String rig) {
         RegisterGeometry geometry = RegisterGeometry.newBuilder()
                 .setGeometryId(geometryId)
                 .setGeometryJson(ByteString.copyFrom(geometryJson))
                 .addAllEntityTypes(entityTypes)
                 .setOverlayGeometryId(overlayId)
+                .setRig(rig)
                 .build();
         EntityAnimationRequest request = EntityAnimationRequest.newBuilder()
                 .setRequestId("register:" + geometryId)

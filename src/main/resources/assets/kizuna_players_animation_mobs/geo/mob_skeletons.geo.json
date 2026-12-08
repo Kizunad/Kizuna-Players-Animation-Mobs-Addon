@@ -40419,6 +40419,1970 @@
           ]
         }
       ]
+    },
+    {
+      "description": {
+        "identifier": "geometry.mob.ravager",
+        "texture_width": 128,
+        "texture_height": 128
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "hips",
+          "pivot": [
+            0,
+            30,
+            18
+          ],
+          "parent": "root",
+          "cubes": [
+            {
+              "origin": [
+                -6.0,
+                4.0,
+                -5.0
+              ],
+              "size": [
+                12.0,
+                13.0,
+                18.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -6.0,
+                4.0,
+                -5.0
+              ],
+              "inflate_size": [
+                12.0,
+                13.0,
+                18.0
+              ],
+              "part": "body",
+              "source": "ravager:body:1",
+              "uv": {
+                "north": {
+                  "uv": [
+                    30.0,
+                    109.0
+                  ],
+                  "uv_size": [
+                    -12.0,
+                    13.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    60.0,
+                    109.0
+                  ],
+                  "uv_size": [
+                    -12.0,
+                    13.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    18.0,
+                    109.0
+                  ],
+                  "uv_size": [
+                    -18.0,
+                    13.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    48.0,
+                    109.0
+                  ],
+                  "uv_size": [
+                    -18.0,
+                    13.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    30.0,
+                    91.0
+                  ],
+                  "uv_size": [
+                    -12.0,
+                    18.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    42.0,
+                    109.0
+                  ],
+                  "uv_size": [
+                    -12.0,
+                    -18.0
+                  ],
+                  "uv_rotation": 0
+                }
+              },
+              "rotation": [
+                90.0,
+                -0.0,
+                0.0
+              ],
+              "pivot": [
+                -0.0,
+                23.0,
+                2.0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "chest",
+          "pivot": [
+            0,
+            26,
+            8
+          ],
+          "parent": "hips",
+          "cubes": [
+            {
+              "origin": [
+                -7.0,
+                17.0,
+                -5.0
+              ],
+              "size": [
+                14.0,
+                16.0,
+                20.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -7.0,
+                17.0,
+                -5.0
+              ],
+              "inflate_size": [
+                14.0,
+                16.0,
+                20.0
+              ],
+              "part": "body",
+              "source": "ravager:body:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    34.0,
+                    75.0
+                  ],
+                  "uv_size": [
+                    -14.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    68.0,
+                    75.0
+                  ],
+                  "uv_size": [
+                    -14.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    20.0,
+                    75.0
+                  ],
+                  "uv_size": [
+                    -20.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    54.0,
+                    75.0
+                  ],
+                  "uv_size": [
+                    -20.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    34.0,
+                    55.0
+                  ],
+                  "uv_size": [
+                    -14.0,
+                    20.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    48.0,
+                    75.0
+                  ],
+                  "uv_size": [
+                    -14.0,
+                    -20.0
+                  ],
+                  "uv_rotation": 0
+                }
+              },
+              "rotation": [
+                90.0,
+                -0.0,
+                0.0
+              ],
+              "pivot": [
+                -0.0,
+                23.0,
+                2.0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "neck",
+          "pivot": [
+            0,
+            31,
+            5.5
+          ],
+          "parent": "chest",
+          "cubes": [
+            {
+              "origin": [
+                -5.0,
+                22.0,
+                -12.5
+              ],
+              "size": [
+                10.0,
+                10.0,
+                18.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -5.0,
+                22.0,
+                -12.5
+              ],
+              "inflate_size": [
+                10.0,
+                10.0,
+                18.0
+              ],
+              "part": "neck",
+              "source": "ravager:neck:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    96.0,
+                    91.0
+                  ],
+                  "uv_size": [
+                    -10.0,
+                    10.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    124.0,
+                    91.0
+                  ],
+                  "uv_size": [
+                    -10.0,
+                    10.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    86.0,
+                    91.0
+                  ],
+                  "uv_size": [
+                    -18.0,
+                    10.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    114.0,
+                    91.0
+                  ],
+                  "uv_size": [
+                    -18.0,
+                    10.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    96.0,
+                    73.0
+                  ],
+                  "uv_size": [
+                    -10.0,
+                    18.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    106.0,
+                    91.0
+                  ],
+                  "uv_size": [
+                    -10.0,
+                    -18.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "head",
+          "pivot": [
+            0,
+            15,
+            -11.5
+          ],
+          "parent": "neck",
+          "cubes": [
+            {
+              "origin": [
+                -8.0,
+                15.0,
+                -25.5
+              ],
+              "size": [
+                16.0,
+                20.0,
+                16.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -8.0,
+                15.0,
+                -25.5
+              ],
+              "inflate_size": [
+                16.0,
+                20.0,
+                16.0
+              ],
+              "part": "neck/head",
+              "source": "ravager:neck/head:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    32.0,
+                    16.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    20.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    64.0,
+                    16.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    20.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    16.0,
+                    16.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    20.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    48.0,
+                    16.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    20.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    32.0,
+                    0.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    48.0,
+                    16.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    -16.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            },
+            {
+              "origin": [
+                -2.0,
+                13.0,
+                -29.5
+              ],
+              "size": [
+                4.0,
+                8.0,
+                4.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -2.0,
+                13.0,
+                -29.5
+              ],
+              "inflate_size": [
+                4.0,
+                8.0,
+                4.0
+              ],
+              "part": "neck/head",
+              "source": "ravager:neck/head:1",
+              "uv": {
+                "north": {
+                  "uv": [
+                    8.0,
+                    4.0
+                  ],
+                  "uv_size": [
+                    -4.0,
+                    8.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    16.0,
+                    4.0
+                  ],
+                  "uv_size": [
+                    -4.0,
+                    8.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    4.0,
+                    4.0
+                  ],
+                  "uv_size": [
+                    -4.0,
+                    8.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    12.0,
+                    4.0
+                  ],
+                  "uv_size": [
+                    -4.0,
+                    8.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    8.0,
+                    0.0
+                  ],
+                  "uv_size": [
+                    -4.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    12.0,
+                    4.0
+                  ],
+                  "uv_size": [
+                    -4.0,
+                    -4.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            },
+            {
+              "origin": [
+                8.0,
+                29.0,
+                -21.5
+              ],
+              "size": [
+                2.0,
+                14.0,
+                4.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                8.0,
+                29.0,
+                -21.5
+              ],
+              "inflate_size": [
+                2.0,
+                14.0,
+                4.0
+              ],
+              "part": "neck/head/right_horn",
+              "source": "ravager:neck/head/right_horn:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    80.0,
+                    59.0
+                  ],
+                  "uv_size": [
+                    -2.0,
+                    14.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    86.0,
+                    59.0
+                  ],
+                  "uv_size": [
+                    -2.0,
+                    14.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    78.0,
+                    59.0
+                  ],
+                  "uv_size": [
+                    -4.0,
+                    14.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    84.0,
+                    59.0
+                  ],
+                  "uv_size": [
+                    -4.0,
+                    14.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    80.0,
+                    55.0
+                  ],
+                  "uv_size": [
+                    -2.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    82.0,
+                    59.0
+                  ],
+                  "uv_size": [
+                    -2.0,
+                    -4.0
+                  ],
+                  "uv_rotation": 0
+                }
+              },
+              "rotation": [
+                62.999999,
+                -0.0,
+                0.0
+              ],
+              "pivot": [
+                10.0,
+                29.0,
+                -19.5
+              ]
+            },
+            {
+              "origin": [
+                -10.0,
+                29.0,
+                -21.5
+              ],
+              "size": [
+                2.0,
+                14.0,
+                4.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -10.0,
+                29.0,
+                -21.5
+              ],
+              "inflate_size": [
+                2.0,
+                14.0,
+                4.0
+              ],
+              "part": "neck/head/left_horn",
+              "source": "ravager:neck/head/left_horn:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    78.0,
+                    59.0
+                  ],
+                  "uv_size": [
+                    2.0,
+                    14.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    84.0,
+                    59.0
+                  ],
+                  "uv_size": [
+                    2.0,
+                    14.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    80.0,
+                    59.0
+                  ],
+                  "uv_size": [
+                    4.0,
+                    14.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    74.0,
+                    59.0
+                  ],
+                  "uv_size": [
+                    4.0,
+                    14.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    78.0,
+                    55.0
+                  ],
+                  "uv_size": [
+                    2.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    80.0,
+                    59.0
+                  ],
+                  "uv_size": [
+                    2.0,
+                    -4.0
+                  ],
+                  "uv_rotation": 0
+                }
+              },
+              "rotation": [
+                62.999999,
+                -0.0,
+                0.0
+              ],
+              "pivot": [
+                -8.0,
+                29.0,
+                -19.5
+              ]
+            }
+          ]
+        },
+        {
+          "name": "jaw",
+          "pivot": [
+            0,
+            17,
+            -9.5
+          ],
+          "parent": "head",
+          "cubes": [
+            {
+              "origin": [
+                -8.0,
+                14.0,
+                -25.5
+              ],
+              "size": [
+                16.0,
+                3.0,
+                16.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -8.0,
+                14.0,
+                -25.5
+              ],
+              "inflate_size": [
+                16.0,
+                3.0,
+                16.0
+              ],
+              "part": "neck/head/mouth",
+              "source": "ravager:neck/head/mouth:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    32.0,
+                    52.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    3.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    64.0,
+                    52.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    3.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    16.0,
+                    52.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    3.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    48.0,
+                    52.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    3.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    32.0,
+                    36.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    48.0,
+                    52.0
+                  ],
+                  "uv_size": [
+                    -16.0,
+                    -16.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "l_ear",
+          "pivot": [
+            -4,
+            33,
+            -20
+          ],
+          "parent": "head"
+        },
+        {
+          "name": "r_ear",
+          "pivot": [
+            4,
+            33,
+            -20
+          ],
+          "parent": "head"
+        },
+        {
+          "name": "tail_a",
+          "pivot": [
+            0,
+            32,
+            21
+          ],
+          "parent": "hips"
+        },
+        {
+          "name": "tail_b",
+          "pivot": [
+            0,
+            32,
+            27
+          ],
+          "parent": "tail_a"
+        },
+        {
+          "name": "l_fore_upper",
+          "pivot": [
+            -8,
+            37,
+            -5
+          ],
+          "parent": "chest",
+          "cubes": [
+            {
+              "origin": [
+                -12.0,
+                20,
+                -9.0
+              ],
+              "size": [
+                8.0,
+                17.0,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -12.0,
+                0.0,
+                -9.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "left_front_leg",
+              "source": "ravager:left_front_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    72.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    88.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    80.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    64.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    72.0,
+                    0.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    8.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "l_fore_lower",
+          "pivot": [
+            -8,
+            20,
+            -5
+          ],
+          "parent": "l_fore_upper",
+          "cubes": [
+            {
+              "origin": [
+                -12.0,
+                4,
+                -9.0
+              ],
+              "size": [
+                8.0,
+                16,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -12.0,
+                0.0,
+                -9.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "left_front_leg",
+              "source": "ravager:left_front_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    72.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    88.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    80.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    64.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "l_fore_foot",
+          "pivot": [
+            -8,
+            4,
+            -5
+          ],
+          "parent": "l_fore_lower",
+          "cubes": [
+            {
+              "origin": [
+                -12.0,
+                0.0,
+                -9.0
+              ],
+              "size": [
+                8.0,
+                4.0,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -12.0,
+                0.0,
+                -9.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "left_front_leg",
+              "source": "ravager:left_front_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    72.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    88.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    80.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    64.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    80.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    -8.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "l_hind_upper",
+          "pivot": [
+            -8,
+            37,
+            18
+          ],
+          "parent": "hips",
+          "cubes": [
+            {
+              "origin": [
+                -12.0,
+                20,
+                14.0
+              ],
+              "size": [
+                8.0,
+                17.0,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -12.0,
+                0.0,
+                14.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "left_hind_leg",
+              "source": "ravager:left_hind_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    104.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    120.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    112.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    96.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    104.0,
+                    0.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    8.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "l_hind_lower",
+          "pivot": [
+            -8,
+            20,
+            18
+          ],
+          "parent": "l_hind_upper",
+          "cubes": [
+            {
+              "origin": [
+                -12.0,
+                4,
+                14.0
+              ],
+              "size": [
+                8.0,
+                16,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -12.0,
+                0.0,
+                14.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "left_hind_leg",
+              "source": "ravager:left_hind_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    104.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    120.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    112.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    96.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "l_hind_foot",
+          "pivot": [
+            -8,
+            4,
+            18
+          ],
+          "parent": "l_hind_lower",
+          "cubes": [
+            {
+              "origin": [
+                -12.0,
+                0.0,
+                14.0
+              ],
+              "size": [
+                8.0,
+                4.0,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                -12.0,
+                0.0,
+                14.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "left_hind_leg",
+              "source": "ravager:left_hind_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    104.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    120.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    112.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    96.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    112.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    8.0,
+                    -8.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "r_fore_upper",
+          "pivot": [
+            8,
+            37,
+            -5
+          ],
+          "parent": "chest",
+          "cubes": [
+            {
+              "origin": [
+                4.0,
+                20,
+                -9.0
+              ],
+              "size": [
+                8.0,
+                17.0,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                4.0,
+                0.0,
+                -9.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "right_front_leg",
+              "source": "ravager:right_front_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    80.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    96.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    72.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    88.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    80.0,
+                    0.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    8.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "r_fore_lower",
+          "pivot": [
+            8,
+            20,
+            -5
+          ],
+          "parent": "r_fore_upper",
+          "cubes": [
+            {
+              "origin": [
+                4.0,
+                4,
+                -9.0
+              ],
+              "size": [
+                8.0,
+                16,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                4.0,
+                0.0,
+                -9.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "right_front_leg",
+              "source": "ravager:right_front_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    80.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    96.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    72.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    88.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "r_fore_foot",
+          "pivot": [
+            8,
+            4,
+            -5
+          ],
+          "parent": "r_fore_lower",
+          "cubes": [
+            {
+              "origin": [
+                4.0,
+                0.0,
+                -9.0
+              ],
+              "size": [
+                8.0,
+                4.0,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                4.0,
+                0.0,
+                -9.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "right_front_leg",
+              "source": "ravager:right_front_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    80.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    96.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    72.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    88.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    88.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    -8.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "r_hind_upper",
+          "pivot": [
+            8,
+            37,
+            18
+          ],
+          "parent": "hips",
+          "cubes": [
+            {
+              "origin": [
+                4.0,
+                20,
+                14.0
+              ],
+              "size": [
+                8.0,
+                17.0,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                4.0,
+                0.0,
+                14.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "right_hind_leg",
+              "source": "ravager:right_hind_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    112.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    128.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    104.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    120.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    17.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "up": {
+                  "uv": [
+                    112.0,
+                    0.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    8.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "r_hind_lower",
+          "pivot": [
+            8,
+            20,
+            18
+          ],
+          "parent": "r_hind_upper",
+          "cubes": [
+            {
+              "origin": [
+                4.0,
+                4,
+                14.0
+              ],
+              "size": [
+                8.0,
+                16,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                4.0,
+                0.0,
+                14.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "right_hind_leg",
+              "source": "ravager:right_hind_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    112.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    128.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    104.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    120.0,
+                    25.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    16.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "r_hind_foot",
+          "pivot": [
+            8,
+            4,
+            18
+          ],
+          "parent": "r_hind_lower",
+          "cubes": [
+            {
+              "origin": [
+                4.0,
+                0.0,
+                14.0
+              ],
+              "size": [
+                8.0,
+                4.0,
+                8.0
+              ],
+              "inflate": 0.0,
+              "inflate_origin": [
+                4.0,
+                0.0,
+                14.0
+              ],
+              "inflate_size": [
+                8.0,
+                37.0,
+                8.0
+              ],
+              "part": "right_hind_leg",
+              "source": "ravager:right_hind_leg:0",
+              "uv": {
+                "north": {
+                  "uv": [
+                    112.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "south": {
+                  "uv": [
+                    128.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "west": {
+                  "uv": [
+                    104.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "east": {
+                  "uv": [
+                    120.0,
+                    41.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    4.0
+                  ],
+                  "uv_rotation": 0
+                },
+                "down": {
+                  "uv": [
+                    120.0,
+                    8.0
+                  ],
+                  "uv_size": [
+                    -8.0,
+                    -8.0
+                  ],
+                  "uv_rotation": 0
+                }
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

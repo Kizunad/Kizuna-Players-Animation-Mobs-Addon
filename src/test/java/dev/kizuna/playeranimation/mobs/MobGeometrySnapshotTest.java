@@ -8,6 +8,7 @@ import dev.kizuna.playeranimation.animation.AnimationClip;
 import dev.kizuna.playeranimation.animation.AnimationEntry;
 import dev.kizuna.playeranimation.animation.AnimationPlayer;
 import dev.kizuna.playeranimation.model.Rig;
+import dev.kizuna.playeranimation.model.RigLayout;
 import dev.kizuna.playeranimation.model.Skeleton;
 import dev.kizuna.playeranimation.model.SkinnedMesh;
 import java.io.InputStreamReader;
@@ -21,6 +22,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -39,6 +41,8 @@ final class MobGeometrySnapshotTest {
     private static final Path ACTUAL = Path.of("build/mob-geometry-snapshot.actual.txt");
     private static final double[] FRACTIONS = {0.23, 0.51, 0.77};
     private static final int MAX_MISMATCHES_SHOWN = 40;
+    /** 按 PA 四足骨架注册的几何（同 MobGeometryAssets）。 */
+    private static final Set<String> QUADRUPED = Set.of("geometry.mob.ravager");
 
     @Test
     void mobGeometryOutputMatchesTheBaselineBitForBit() throws Exception {
@@ -47,10 +51,13 @@ final class MobGeometrySnapshotTest {
         Map<String, String> actual = new LinkedHashMap<>();
         for (var element : document.getAsJsonArray("minecraft:geometry")) {
             String id = element.getAsJsonObject().getAsJsonObject("description").get("identifier").getAsString();
-            Skeleton skeleton = Skeleton.parseEntity(document, id);
+            RigLayout layout = QUADRUPED.contains(id) ? RigLayout.QUADRUPED : RigLayout.HUMANOID;
+            Skeleton skeleton = Skeleton.parseEntity(document, id, layout);
             SkinnedMesh mesh = new SkinnedMesh(skeleton);
             actual.put("mesh/" + id, meshDigest(mesh));
-            actual.put("pose/" + id, poseDigest(clips, skeleton, mesh));
+            // 每份几何只放自己骨架的剪辑。
+            actual.put("pose/" + id, poseDigest(clips.stream().filter(entry -> entry.rig() == layout).toList(),
+                    skeleton, mesh, layout));
         }
         StringBuilder text = new StringBuilder();
         actual.forEach((key, digest) -> text.append(key).append(' ').append(digest).append('\n'));
@@ -84,14 +91,14 @@ final class MobGeometrySnapshotTest {
             JsonObject raw = element.getAsJsonObject();
             String id = raw.get("id").getAsString();
             AnimationClip clip = AnimationClip.parse(json(PA + raw.get("file").getAsString()), KEY_PREFIX + id,
-                    error -> { });
+                    error -> { }, AnimationEntry.rigOf(raw));
             clips.add(AnimationEntry.parse(raw, clip));
         }
         return clips;
     }
 
-    private static String poseDigest(List<AnimationEntry> clips, Skeleton skeleton, SkinnedMesh mesh)
-            throws Exception {
+    private static String poseDigest(List<AnimationEntry> clips, Skeleton skeleton, SkinnedMesh mesh,
+                                     RigLayout layout) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         Vector3f result = new Vector3f();
         for (AnimationEntry entry : clips) {
@@ -100,7 +107,7 @@ final class MobGeometrySnapshotTest {
                     "snapshot", null));
             for (double fraction : FRACTIONS) {
                 double now = entry.clip().duration() * fraction;
-                Matrix4f[] matrices = Rig.matrices(skeleton, player.sample(Rig.zeroPose(), now, false));
+                Matrix4f[] matrices = Rig.matrices(skeleton, player.sample(Rig.zeroPose(layout), now, false));
                 for (Matrix4f matrix : matrices) {
                     ByteBuffer buffer = ByteBuffer.allocate(64);
                     for (float value : matrix.get(new float[16])) {

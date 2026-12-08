@@ -15,6 +15,9 @@ import net.minecraft.world.entity.EntityType;
 /** 读取附属几何并在资源重载边界重新注册到 PA。 */
 final class MobGeometryAssets implements ResourceManagerReloadListener {
     private static final String NAMESPACE = MobAnimationPackets.MOD_ID;
+    /** PA 的骨架名（RegisterGeometry.rig）；空串是人形。 */
+    private static final String HUMANOID = "";
+    private static final String QUADRUPED = "quadruped";
     private static final List<Registration> REGISTRATIONS = List.of(
             new Registration("geometry.mob.zombie", "geo/mob_skeletons.geo.json",
                     List.of("minecraft:zombie", "minecraft:husk"), ""),
@@ -45,7 +48,10 @@ final class MobGeometryAssets implements ResourceManagerReloadListener {
             Registration.explicitOnly("geometry.mob.iron_golem", "geo/mob_skeletons.geo.json",
                     List.of("minecraft:iron_golem")),
             Registration.explicitOnly("geometry.mob.copper_golem", "geo/mob_skeletons.geo.json",
-                    List.of("minecraft:copper_golem"))
+                    List.of("minecraft:copper_golem")),
+            // 劫掠兽同傀儡：平时原版，放式时 PA 按四足骨架接管（附属 Kizuna-Meridian-Vanilla-Beast）。
+            Registration.explicitOnly("geometry.mob.ravager", "geo/mob_skeletons.geo.json",
+                    List.of("minecraft:ravager"), QUADRUPED)
     );
     private static final Set<String> ENTITY_TYPES = REGISTRATIONS.stream()
             .filter(Registration::automatic)
@@ -68,7 +74,7 @@ final class MobGeometryAssets implements ResourceManagerReloadListener {
             try (var stream = manager.getResourceOrThrow(resourceId).open()) {
                 byte[] geometry = stream.readAllBytes();
                 MobAnimationClient.registerGeometry(registration.geometryId(), geometry, registration.entityTypes(),
-                        registration.overlayGeometryId());
+                        registration.overlayGeometryId(), registration.rig());
             } catch (IOException exception) {
                 throw new IllegalStateException("无法读取生物几何: " + resourceId, exception);
             }
@@ -77,13 +83,17 @@ final class MobGeometryAssets implements ResourceManagerReloadListener {
     }
 
     private record Registration(String geometryId, String path, List<String> entityTypes, String overlayGeometryId,
-                                boolean automatic) {
+                                boolean automatic, String rig) {
         Registration(String geometryId, String path, List<String> entityTypes, String overlayGeometryId) {
-            this(geometryId, path, entityTypes, overlayGeometryId, true);
+            this(geometryId, path, entityTypes, overlayGeometryId, true, HUMANOID);
         }
 
         static Registration explicitOnly(String geometryId, String path, List<String> entityTypes) {
-            return new Registration(geometryId, path, entityTypes, "", false);
+            return explicitOnly(geometryId, path, entityTypes, HUMANOID);
+        }
+
+        static Registration explicitOnly(String geometryId, String path, List<String> entityTypes, String rig) {
+            return new Registration(geometryId, path, entityTypes, "", false, rig);
         }
     }
 }

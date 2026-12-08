@@ -19,6 +19,7 @@ import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.monster.illager.IllagerModel;
 import net.minecraft.client.model.monster.piglin.AdultPiglinModel;
+import net.minecraft.client.model.monster.ravager.RavagerModel;
 import net.minecraft.client.model.monster.skeleton.BoggedModel;
 import net.minecraft.client.model.monster.skeleton.SkeletonModel;
 import net.minecraft.client.model.monster.witch.WitchModel;
@@ -74,6 +75,8 @@ public final class VanillaModelExport {
         // 傀儡只在放式时由 PA 接管（附属 Kizuna-Meridian-Golem）：铁傀儡 128×128，铜傀儡 64×64。
         models.put("iron_golem", IronGolemModel.createBodyLayer());
         models.put("copper_golem", CopperGolemModel.createBodyLayer());
+        // 劫掠兽只在放式时由 PA 接管（四足骨架，附属 Kizuna-Meridian-Vanilla-Beast），128×128。
+        models.put("ravager", RavagerModel.createBodyLayer());
         JsonObject document = new JsonObject();
         models.forEach((name, model) -> document.add(name, exportModel(model.bakeRoot(), paths(name))));
         return document;
