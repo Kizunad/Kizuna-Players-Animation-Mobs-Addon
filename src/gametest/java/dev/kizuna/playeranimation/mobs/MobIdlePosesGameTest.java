@@ -33,6 +33,8 @@ public final class MobIdlePosesGameTest {
     private static final int SHOVED_WATCHED = 60;
     // 测试用的剪辑长度（只登记给 MobClipIndex，不进 PA 的索引）；剧本演员到场 20 tick 后开始摆。
     private static final int TEST_GESTURE = 12;
+    // 手势到场后一两 tick 才起播，播完再留几 tick 查接上了哪一段。
+    private static final int GESTURE_SETTLED = 6;
     private static final int TEST_ENTER = 7;
     private static final int TEST_LOOP = 40;
     private static final int TEST_EXIT = 8;
@@ -326,6 +328,27 @@ public final class MobIdlePosesGameTest {
         context.runAtTickTime(STANDING_HELD + TEST_GESTURE + 2, () -> {
             context.assertTrue(playing(villager).equals(List.of("idle_lean_counter_robed")),
                     "手势播完没接回撑柜台循环，实际 " + playing(villager) + state(villager));
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void workAfterGestureTagSkipsTheRest(GameTestHelper context) {
+        // 到场先做手势、还没摆上活计的人：打了 work_after_gesture 的播完直接进活计循环；没打的播完在垂手站歇着。
+        MobClipIndex.registerForTest("gesture_test_unload_robed", TEST_GESTURE);
+        var eager = scripted(context, "lean_counter");
+        eager.addTag(MobIdlePoses.WORK_AFTER_GESTURE_TAG);
+        eager.addTag(MobIdlePoses.GESTURE_PREFIX + "test_unload");
+        var resting = scripted(context, "lean_counter");
+        resting.addTag(MobIdlePoses.GESTURE_PREFIX + "test_unload");
+        context.runAtTickTime(TEST_GESTURE / 2, () -> context.assertTrue(
+                playing(eager).equals(List.of("gesture_test_unload_robed")),
+                "到场的手势没播，实际 " + playing(eager) + state(eager)));
+        context.runAtTickTime(TEST_GESTURE + GESTURE_SETTLED, () -> {
+            context.assertTrue(playing(eager).equals(List.of("idle_lean_counter_robed")),
+                    "手势播完没有直接做活计，实际 " + playing(eager) + state(eager));
+            context.assertTrue(playing(resting).equals(List.of("calm_hands_down_robed")),
+                    "没打标签的也跳过了歇息，实际 " + playing(resting) + state(resting));
             context.succeed();
         });
     }

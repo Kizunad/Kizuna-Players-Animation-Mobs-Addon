@@ -68,6 +68,11 @@ public final class MobIdlePoses {
     public static final String CALM_TAG = NAMESPACE + "calm";
     /** 后接平和姿态名：这个人只摆这几种；打了也算开启平和待机。名字就是剪辑 {@code calm_<名>} 的名字。 */
     public static final String CALM_PREFIX = CALM_TAG + ".";
+    /**
+     * 站着做完一次性手势就直接接着做活计（循环段从头播，不播进入段），不在垂手站歇 6–15 s。只给手势末帧就是活计循环首帧的人打；
+     * 没有站着的活计可做时照旧歇。
+     */
+    public static final String WORK_AFTER_GESTURE_TAG = NAMESPACE + "work_after_gesture";
     static final String CAMPFIRE = "campfire";
     static final String HANDS_DOWN = "hands_down";
     /** 没指定平和姿态的人按 UUID 从这五种里取两种（本附属自带）。 */
@@ -776,7 +781,14 @@ public final class MobIdlePoses {
                 // 说完回到自己的平和姿态：原来摆着别的姿态的，从垂手站再进回去。
                 String back = stay.resumeCalm;
                 stay.resumeCalm = null;
-                if (back != null && !back.equals(HANDS_DOWN) && calms(entity).contains(back)) {
+                List<String> work = pool(entity);
+                if (entity.entityTags().contains(WORK_AFTER_GESTURE_TAG) && !work.isEmpty()
+                        && !work.contains(CAMPFIRE)) {
+                    stay.calm = HANDS_DOWN;
+                    stay.workNext = false;
+                    stay.pose = choose(work, stay.last, entity.getRandom().nextInt());
+                    hold(entity, stay, work, now);
+                } else if (back != null && !back.equals(HANDS_DOWN) && calms(entity).contains(back)) {
                     enterCalm(entity, stay, back, now);
                 } else if (entity instanceof Mob mob && mob.isNoAi() && !pool(entity).isEmpty()) {
                     // 剧本演员的手势接着就是剧本点的活计（算命人生完火坐下摆卦）：和到场一样歇 1 s 就摆，不按平常歇 6–15 s。
