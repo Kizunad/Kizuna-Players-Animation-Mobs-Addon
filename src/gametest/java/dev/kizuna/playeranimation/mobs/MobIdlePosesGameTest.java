@@ -428,6 +428,28 @@ public final class MobIdlePosesGameTest {
     }
 
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void workCalledDuringAGestureStartsRightAfterIt(GameTestHelper context) {
+        // 剧本演员先做一个手势，手势当中剧本点了活计（算命人跪着生火，火着了就要坐下摆卦）：
+        // 手势播完歇 1 s 就进活计，不在垂手站上随机歇 6–15 s。
+        MobClipIndex.registerForTest("gesture_test_then_sit_robed", TEST_GESTURE);
+        MobClipIndex.registerForTest("idle_test_then_sit_enter_robed", TEST_ENTER);
+        MobClipIndex.registerForTest("idle_test_then_sit_robed", TEST_LOOP);
+        MobClipIndex.registerForTest("idle_test_then_sit_exit_robed", TEST_EXIT);
+        var villager = actor(context);
+        context.runAtTickTime(2, () -> villager.addTag(MobIdlePoses.GESTURE_PREFIX + "test_then_sit"));
+        context.runAtTickTime(4, () -> {
+            context.assertTrue(playing(villager).equals(List.of("gesture_test_then_sit_robed")),
+                    "没播手势，实际 " + playing(villager) + state(villager));
+            villager.addTag(MobIdlePoses.TAG_PREFIX + "test_then_sit");
+        });
+        context.runAtTickTime(4 + TEST_GESTURE + SCRIPTED_START + TEST_ENTER + 2, () -> {
+            context.assertTrue(playing(villager).equals(List.of("idle_test_then_sit_robed")),
+                    "手势播完没接着摆活计，实际 " + playing(villager) + state(villager));
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
     public void playerSkeletonVillagerUsesPlayerClips(GameTestHelper context) {
         // 穿了专属皮肤、换成玩家骨架的村民播玩家版。
         var villager = scripted(context, "lean_counter");

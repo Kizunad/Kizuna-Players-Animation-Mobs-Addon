@@ -778,6 +778,9 @@ public final class MobIdlePoses {
                 stay.resumeCalm = null;
                 if (back != null && !back.equals(HANDS_DOWN) && calms(entity).contains(back)) {
                     enterCalm(entity, stay, back, now);
+                } else if (entity instanceof Mob mob && mob.isNoAi() && !pool(entity).isEmpty()) {
+                    // 剧本演员的手势接着就是剧本点的活计（算命人生完火坐下摆卦）：和到场一样歇 1 s 就摆，不按平常歇 6–15 s。
+                    anchor(entity, stay, now, SCRIPTED_REST);
                 } else {
                     anchor(entity, stay, now, randomBetween(entity, ANCHOR_MIN, ANCHOR_MAX));
                 }
