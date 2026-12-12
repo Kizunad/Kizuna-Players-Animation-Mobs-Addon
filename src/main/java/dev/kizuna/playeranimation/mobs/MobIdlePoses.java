@@ -94,7 +94,9 @@ public final class MobIdlePoses {
     private static final int HURT_COMBAT_TICKS = 60;
     static final int CALM_DOWN_TICKS = 60;
     // 水平速度超过每 tick 这么多（格）算在走。
-    private static final double MOVING_STEP = 0.02;
+    static final double MOVING_STEP = 0.02;
+    /** 本控制器的片段共用的接力道。 */
+    static final String LANE = "idle";
     private static final Logger LOG = LoggerFactory.getLogger("kizuna_players_animation_mobs");
     private static final Set<LivingEntity> CANDIDATES = new HashSet<>();
     private static final Map<UUID, Stay> STAYS = new HashMap<>();
@@ -429,17 +431,23 @@ public final class MobIdlePoses {
                 || now - stay.lastHurt < HURT_COMBAT_TICKS) {
             return Busy.FIGHTING;
         }
-        // 看速度不看位移：剧本把演员挪到座位上不算在走。没有 AI 的生物不走物理步，着地标记不更新，不看它。
-        boolean stepping = entity.getDeltaMovement().horizontalDistanceSqr() > MOVING_STEP * MOVING_STEP;
         boolean scripted = entity instanceof Mob mob && mob.isNoAi();
-        boolean airborne = !scripted && !entity.onGround();
-        if (stepping || airborne || entity.isPassenger() || entity.isSleeping() || entity.isInWater()) {
+        if (walking(scripted, entity.getDeltaMovement().horizontalDistanceSqr(), entity.onGround())
+                || entity.isPassenger() || entity.isSleeping() || entity.isInWater()) {
             return Busy.MOVING;
         }
         if (trading(entity)) {
             return Busy.TRADING;
         }
         return Busy.NONE;
+    }
+
+    /**
+     * 在走或离地。看速度不看位移：剧本把演员挪到座位上不算在走。没有 AI 的（scripted）不走物理步，速度推不动他、也不会自己消，
+     * 着地标记也不更新，两样都不看；不然被人挤一下，坐着的就一直当他在走、站起来不坐回去。
+     */
+    static boolean walking(boolean scripted, double speedSquared, boolean onGround) {
+        return !scripted && (speedSquared > MOVING_STEP * MOVING_STEP || !onGround);
     }
 
     private static boolean trading(LivingEntity entity) {
@@ -965,12 +973,9 @@ public final class MobIdlePoses {
     }
 
     private static void play(LivingEntity entity, Stay stay, Phase phase, String clip, long until) {
-        // 先起播下一段再停上一段：上一段末帧就是下一段首帧，两边按各自的淡入淡出接上。
+        // 全走一条接力道：上一段末帧就是下一段首帧，客户端直接从上一段接过去，不露出底下的拳架。
         String next = clip + suffix(entity);
-        MobAnimationServer.play(entity, next);
-        if (stay.clip != null && !stay.clip.equals(next)) {
-            MobAnimationServer.stop(entity, stay.clip);
-        }
+        MobAnimationServer.playInLane(entity, next, LANE);
         stay.clip = next;
         stay.phase = phase;
         stay.until = until;

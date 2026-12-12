@@ -28,6 +28,9 @@ public final class MobIdlePosesGameTest {
     private static final int GENERIC_WATCHED = GENERIC_TIMEOUT - 20;
     private static final int SCRIPTED_TIMEOUT = 220;
     private static final float HIT = 1;
+    // 玩家挤过来那一下给的水平速度，和被挤后再看多久。
+    private static final double SHOVE = 0.1;
+    private static final int SHOVED_WATCHED = 60;
     // 测试用的剪辑长度（只登记给 MobClipIndex，不进 PA 的索引）；剧本演员到场 20 tick 后开始摆。
     private static final int TEST_GESTURE = 12;
     private static final int TEST_ENTER = 7;
@@ -246,6 +249,28 @@ public final class MobIdlePosesGameTest {
                     "坐着挨打的同一 tick 没有快版起身，实际 " + playing(villager) + state(villager));
             context.succeed();
         });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void shovedWhileSeatedStaysSeated(GameTestHelper context) {
+        // 坐着的剧情人物被玩家挤一下：没有 AI，挤不动，那点速度也一直留着；照样坐着烤火，不站起来。
+        var villager = scripted(context, "campfire");
+        context.runAtTickTime(SEATED_WARMING, () -> {
+            context.assertTrue(playing(villager).contains("campfire_warm_loop_robed"),
+                    "没有坐下烤火，实际 " + playing(villager) + state(villager));
+            villager.push(SHOVE, 0, 0);
+        });
+        for (int later : new int[] {1, SHOVED_WATCHED}) {
+            context.runAtTickTime(SEATED_WARMING + later, () -> {
+                double speed = villager.getDeltaMovement().horizontalDistance();
+                context.assertTrue(later > 1 || speed > MobIdlePoses.MOVING_STEP, "这一下没推出速度，只有 " + speed);
+                context.assertTrue(MobIdlePoses.seated(villager) && playing(villager).contains("campfire_warm_loop_robed"),
+                        "被挤后 " + later + " 刻没坐着，速度 " + speed + "，实际 " + playing(villager) + state(villager));
+                if (later == SHOVED_WATCHED) {
+                    context.succeed();
+                }
+            });
+        }
     }
 
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)

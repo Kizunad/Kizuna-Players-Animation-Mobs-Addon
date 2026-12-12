@@ -96,6 +96,17 @@ public final class MobAnimationServer implements ModInitializer {
     }
 
     /**
+     * 在一条接力道上播：同一实体、同一条道上一次只有一段，新的一段从上一段当时的姿势接过去，不用另外停上一段。
+     * 一次性剪辑播完停在末帧等下一段或 {@link #stop}，客户端最多等 2 秒，再没人接就淡回自动层。先播后停的写法两段各自淡入淡出，中间会透出底下的自动层，看着像抽了一下。
+     */
+    public static String playInLane(LivingEntity entity, String animation, String lane) {
+        if (lane == null || lane.isBlank()) {
+            throw new IllegalArgumentException("接力道要有名字");
+        }
+        return play(entity, animation, LoopMode.RESOURCE, entity.level().getGameTime(), FULL_RATE, lane);
+    }
+
+    /**
      * PA 内置动画索引里有没有这段动画。客户端加载的是同一份索引，索引里没有的发过去只会回 ANIMATION_NOT_FOUND。
      * 按目录表现起播的宿主先问一句：资源还没交付的动作不发请求，交付进索引后自动开始播。
      */
@@ -121,6 +132,11 @@ public final class MobAnimationServer implements ModInitializer {
 
     private static String play(LivingEntity entity, String animation, LoopMode loopMode, long startTick,
                                float rate) {
+        return play(entity, animation, loopMode, startTick, rate, null /* lane */);
+    }
+
+    private static String play(LivingEntity entity, String animation, LoopMode loopMode, long startTick,
+                               float rate, String lane) {
         // 先验证再登记，非法起点不能改变追踪补发状态。
         requireServerThread(entity);
         animation = MobClipSubstitutes.resolve(entity.getType(), animation);
@@ -142,14 +158,21 @@ public final class MobAnimationServer implements ModInitializer {
         } else if (loopMode == LoopMode.ONCE) {
             play.setLoop(false /* loop */);
         }
+        if (lane != null) {
+            play.setLane(lane);
+        }
         Play operation = play.build();
         EntityAnimationRequest request = EntityAnimationRequest.newBuilder()
                 .setRequestId(requestId)
                 .setPlay(operation)
                 .build();
         checkSize(request);
-        STATE.play(entity.getUUID(), request);
+        List<String> replaced = STATE.play(entity.getUUID(), request);
         broadcast(entity, MobAnimationPackets.PLAY, request);
+        for (String earlier : replaced) {
+            // 不认识接力道的旧客户端要靠停止才收上一段，不然姿势会一直叠着；认识的已经接过去了，这条对它不起作用。
+            sendStop(entity, earlier);
+        }
         return requestId;
     }
 
@@ -164,6 +187,11 @@ public final class MobAnimationServer implements ModInitializer {
             animation = MobClipSubstitutes.resolve(entity.getType(), animation);
             validateAnimation(animation);
         }
+        STATE.stop(entity.getUUID(), animation);
+        return sendStop(entity, animation);
+    }
+
+    private static String sendStop(LivingEntity entity, String animation) {
         String requestId = UUID.randomUUID().toString();
         Stop.Builder stop = Stop.newBuilder().setEntityId(entity.getId());
         if (animation == null) {
@@ -177,7 +205,6 @@ public final class MobAnimationServer implements ModInitializer {
                 .setStop(operation)
                 .build();
         checkSize(request);
-        STATE.stop(entity.getUUID(), animation);
         broadcast(entity, MobAnimationPackets.STOP, request);
         return requestId;
     }

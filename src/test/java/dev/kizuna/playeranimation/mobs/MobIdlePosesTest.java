@@ -126,6 +126,18 @@ final class MobIdlePosesTest {
         assertNull(MobIdlePoses.nextCalm(List.of(MobIdlePoses.HANDS_DOWN), null));
     }
 
+    @Test
+    void leftoverSpeedCountsAsWalkingOnlyWithAi() {
+        double still = 0;
+        double shoved = 4 * MobIdlePoses.MOVING_STEP * MobIdlePoses.MOVING_STEP;
+        assertTrue(MobIdlePoses.walking(false, shoved, true), "有 AI、有速度的在走");
+        assertTrue(MobIdlePoses.walking(false, still, false), "有 AI、离地的不算站定");
+        assertFalse(MobIdlePoses.walking(false, still, true), "有 AI、站定的不在走");
+        // 关了 AI 的推不动，速度留着不消，着地标记也不更新：都不算在走。
+        assertFalse(MobIdlePoses.walking(true, shoved, true));
+        assertFalse(MobIdlePoses.walking(true, shoved, false));
+    }
+
     private static void assertSameLength(String clip) {
         int player = MobClipIndex.ticks(clip).orElseThrow(() -> new AssertionError("索引里没有 " + clip));
         int robed = MobClipIndex.ticks(clip + "_robed").orElseThrow(() -> new AssertionError("索引里没有 " + clip + "_robed"));
