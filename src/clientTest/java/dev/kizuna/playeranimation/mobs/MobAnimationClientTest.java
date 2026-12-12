@@ -103,6 +103,7 @@ public final class MobAnimationClientTest implements ClientModInitializer {
     private MobTechniqueClientScene techniqueScene;
     private BundleClientScene bundleScene;
     private PeaceIdleClientScene peaceScene;
+    private NpcActsClientScene actsScene;
     private MobRecordingHost recording;
     private CompletableFuture<Void> cleaned;
 
@@ -180,6 +181,19 @@ public final class MobAnimationClientTest implements ClientModInitializer {
         cameraPlacement = new Placement(targetPlacement.x() + CAMERA_X,
                 targetPlacement.y() + CAMERA_EYE_Y - camera.getEyeHeight(),
                 targetPlacement.z() + CAMERA_Z, CAMERA_YAW, CAMERA_PITCH);
+        if (actsScene != null) {
+            // 专属手势实拍：第一轮和平和待机同一机位，第二轮从右侧正对两人侧面。
+            cameraPlacement = actsScene.side()
+                    ? new Placement(targetPlacement.x() + CAMERA_Z * PEACE_DISTANCE,
+                            targetPlacement.y() + CAMERA_EYE_Y - camera.getEyeHeight(), targetPlacement.z(), 90, CAMERA_PITCH)
+                    : new Placement(targetPlacement.x() + CAMERA_X * PEACE_DISTANCE,
+                            targetPlacement.y() + CAMERA_EYE_Y - camera.getEyeHeight(),
+                            targetPlacement.z() + CAMERA_Z * PEACE_DISTANCE, CAMERA_YAW, CAMERA_PITCH);
+            pinEntity(camera, cameraPlacement);
+            boolean due = actsScene.ready(client);
+            capture |= due && !capturing;
+            return;
+        }
         if (peaceScene != null) {
             // 平和待机实拍两人并排，同一方向退远一点把两人都框进来。
             cameraPlacement = new Placement(targetPlacement.x() + CAMERA_X * PEACE_DISTANCE,
@@ -536,9 +550,22 @@ public final class MobAnimationClientTest implements ClientModInitializer {
                             new Vec3(targetPlacement.x(), targetPlacement.y(), targetPlacement.z()));
                     return;
                 }
+                if (actsScene != null) {
+                    if (actsScene.capture(image, SCREENS)) {
+                        Files.writeString(SCREENS.resolve("npc_acts-timeline.txt"), actsScene.timeline() + "\n");
+                        finish(actsScene.failure());
+                    }
+                    return;
+                }
                 if (peaceScene.capture(image, SCREENS)) {
                     Files.writeString(SCREENS.resolve("peace_idle-timeline.txt"), peaceScene.timeline() + "\n");
-                    finish(peaceScene.failure());
+                    String failure = peaceScene.failure();
+                    if (failure != null) {
+                        finish(failure);
+                        return;
+                    }
+                    actsScene = new NpcActsClientScene(client,
+                            new Vec3(targetPlacement.x(), targetPlacement.y(), targetPlacement.z()));
                 }
                 return;
             }
