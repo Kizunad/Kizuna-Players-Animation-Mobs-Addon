@@ -46,7 +46,9 @@ public final class MobAnimationGameTest {
         try {
             merchant.setTradingPlayer(customer);
             var request = MobAnimationServer.snapshot(merchant).get(0).getPlay();
-            context.assertTrue(request.getAnimationId().equals("use_item") && request.getLoop(), "交易未播放循环交互");
+            // 递货是专属剪辑：进入段播一遍后按资源的 loop_region 一直循环，所以不带整段重播的 loop 标记。
+            context.assertTrue(request.getAnimationId().equals(MerchantAnimations.HAND_OVER) && !request.hasLoop(),
+                    "交易未播放递货动作");
             merchant.setTradingPlayer(null);
             context.assertTrue(MobAnimationServer.snapshot(merchant).isEmpty(), "交易结束后未恢复自动层");
             context.succeed();

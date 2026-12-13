@@ -1,13 +1,69 @@
 package dev.kizuna.playeranimation.mobs;
 
-/** 纯状态到现有 PA 片段的映射；不读取世界，也不发送网络请求。 */
+/** 纯状态到 PA 片段的映射；不读取世界，也不发送网络请求。 */
 public final class MobAnimationSelection {
     public static final float MOVING_THRESHOLD = 0.01f;
     public static final float RUNNING_THRESHOLD = 0.65f;
 
     public enum Posture { STANDING, SNEAKING, SWIMMING, RIDING, SLEEPING, CLIMBING }
     public enum Activity {
-        NONE, ATTACK, SPEAR, AXE_READY, CROSSBOW_CHARGE, CROSSBOW_HOLD, BOW, SPELL, DRINK, TRADE, HURT
+        NONE, ATTACK, SPEAR, AXE_READY, CROSSBOW_CHARGE, CROSSBOW_HOLD, BOW,
+        CAST_FANGS, CAST_SUMMON, CAST_WOLOLO, CAST_MIRROR, CAST_BLIND, DRINK, TRADE, HURT
+    }
+
+    /**
+     * 「进入段 + 循环段」的专属剪辑：进入段从站姿起只播一遍，之后在 loop_region 里回绕（秒，同 PA 索引）。
+     * 唤魔者、幻术师施法按原版法术各一段，卫道士举斧、商人递货各一段，都不借玩家或别的生物的片段。
+     */
+    public record HoldClip(String id, float enterSeconds, float loopSeconds) {
+        public float totalSeconds() {
+            return enterSeconds + loopSeconds;
+        }
+    }
+
+    public static final HoldClip EVOKER_FANGS = new HoldClip("illager_evoker_fangs", 0.40f, 2.00f);
+    public static final HoldClip EVOKER_SUMMON = new HoldClip("illager_evoker_summon", 0.40f, 2.00f);
+    public static final HoldClip EVOKER_WOLOLO = new HoldClip("illager_evoker_wololo", 0.40f, 2.00f);
+    public static final HoldClip ILLUSIONER_MIRROR = new HoldClip("illager_illusioner_mirror", 0.55f, 2.00f);
+    public static final HoldClip ILLUSIONER_BLIND = new HoldClip("illager_illusioner_blind", 0.40f, 2.00f);
+    public static final HoldClip VINDICATOR_AXE_READY = new HoldClip("illager_vindicator_axe_ready", 0.60f, 2.00f);
+    public static final HoldClip MERCHANT_HAND_OVER = new HoldClip("merchant_hand_over", 0.40f, 2.40f);
+    private static final float TICKS_PER_SECOND = 20;
+
+    /** 原版法术编号（SpellcasterIllager.IllagerSpell 的 id，客户端由同步数据读出）对应的施法动作。 */
+    public static Activity spell(int spellId, boolean illusioner) {
+        return switch (spellId) {
+            case 1 -> Activity.CAST_SUMMON;
+            case 2 -> Activity.CAST_FANGS;
+            case 3 -> Activity.CAST_WOLOLO;
+            case 4 -> Activity.CAST_MIRROR;
+            case 5 -> Activity.CAST_BLIND;
+            // 举着手却还没同步到法术编号的那一两 tick：按施法者认它最常放的那一种。
+            default -> illusioner ? Activity.CAST_MIRROR : Activity.CAST_FANGS;
+        };
+    }
+
+    /** 保持类剪辑的归一化进度：进入段播一遍，之后在循环段里按真实时间回绕。 */
+    public static float holdProgress(int elapsedTicks, HoldClip clip) {
+        float seconds = Math.max(0, elapsedTicks) / TICKS_PER_SECOND;
+        if (seconds > clip.enterSeconds()) {
+            seconds = clip.enterSeconds() + (seconds - clip.enterSeconds()) % clip.loopSeconds();
+        }
+        return seconds / clip.totalSeconds();
+    }
+
+    /** 保持类动作对应的剪辑；其余动作返回 null。 */
+    public static HoldClip holdClip(Activity activity) {
+        return switch (activity) {
+            case CAST_FANGS -> EVOKER_FANGS;
+            case CAST_SUMMON -> EVOKER_SUMMON;
+            case CAST_WOLOLO -> EVOKER_WOLOLO;
+            case CAST_MIRROR -> ILLUSIONER_MIRROR;
+            case CAST_BLIND -> ILLUSIONER_BLIND;
+            case AXE_READY -> VINDICATOR_AXE_READY;
+            case TRADE -> MERCHANT_HAND_OVER;
+            default -> null;
+        };
     }
     public enum ActionHand { MAIN, OFF }
     public enum Gait { NATURAL, SPRINTING }
@@ -20,13 +76,12 @@ public final class MobAnimationSelection {
             // 矛由 PA 按本帧使用与挥手状态采样，自动层只继续提供下身姿态。
             case NONE, SPEAR -> "";
             case ATTACK -> "attack_main";
-            case AXE_READY -> "trident_charge";
+            case AXE_READY, CAST_FANGS, CAST_SUMMON, CAST_WOLOLO, CAST_MIRROR, CAST_BLIND, TRADE ->
+                    holdClip(activity).id();
             case CROSSBOW_CHARGE -> "crossbow_charge";
             case CROSSBOW_HOLD -> "crossbow_hold";
             case BOW -> "bow_draw";
-            case SPELL -> "technique_charge";
             case DRINK -> "drink";
-            case TRADE -> "use_item";
             case HURT -> "block_one_hand_hit";
         };
         String handedAction = action;

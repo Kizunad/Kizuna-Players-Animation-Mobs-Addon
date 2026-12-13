@@ -14,13 +14,18 @@
 沼骸和焦骸按 26.2 原版模型工厂导出几何；沼骸蘑菇保留零厚度双面、旋转和剪除显隐，
 衣层按原版 0.2 像素外扩。焦骸使用原版双身体层模型，不复用普通骷髅的几何文件。
 
-当前替代片段：待机用 `stance_idle`，举斧预备用 `trident_charge` 预备段，近战用 `attack_main/off`，
-拉弩和持弩用 `crossbow_charge/hold`，幻术师拉弓用 `bow_draw`，施法用 `technique_charge`，
-女巫饮药用 `drink`，交易用 `use_item`，受击用 `block_one_hand_hit`。这些都是已有片段，未新制动画。
+自动层动作：待机用 `stance_idle`，近战用 `attack_main/off`，拉弩和持弩用 `crossbow_charge/hold`，
+幻术师拉弓用 `bow_draw`，女巫饮药用 `drink`，受击用 `block_one_hand_hit`。
+施法、举斧、交易各有专属剪辑（PA 规格 `docs/animation-specs/reuse-fix.md`）：施法按原版同步的法术编号选段，
+唤魔者尖牙 `illager_evoker_fangs`、召唤恼鬼 `illager_evoker_summon`、变色 `illager_evoker_wololo`，
+幻术师分身 `illager_illusioner_mirror`、致盲 `illager_illusioner_blind`；卫道士举斧 `illager_vindicator_axe_ready`；
+交易递货 `merchant_hand_over`。这几段都是进入段加循环段，自动层播一遍进入段后在循环段里回绕。
 矛由 PA 共用的客户端采样器读取本帧使用与挥手状态，播放 `spear_charge(_off)`、`spear_stab(_off)`；
 本附属识别矛戳刺，避免再叠普通挥砍。持矛手覆盖移动层，其余身体继续步态与骑乘动作。
 该路径不增加动画网络包，左右惯用手、主副手与第一人称处理和玩家保持一致。
 交易客户不在原版客户端字段中同步，因此交易开始、结束通过服务端显式请求同步给旁观者。
+别的附属的商人（或任何借玩家骨架的生物）要递货，调 `MerchantAnimations.offer(entity)`、交易结束调 `withdraw(entity)`，
+剪辑 ID 是 `MerchantAnimations.HAND_OVER`。
 
 Meridian 宿主经本附属播放 PA 功法片段，主副手选择由宿主映射到对应动作。
 客户端只在起播时按原始起点映射本地时钟，之后连续播放；伤害时刻与结算由服务端负责。

@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.kizuna.playeranimation.mobs.mixin",
   "compatibilityLevel": "JAVA_25",
-  "mixins": ["MerchantInteractionMixin"],
+  "mixins": ["MerchantInteractionMixin", "SpellcasterIllagerAccess"],
   "injectors": {"defaultRequire": 1}
 }

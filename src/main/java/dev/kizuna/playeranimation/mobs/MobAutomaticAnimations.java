@@ -20,20 +20,19 @@ import net.minecraft.world.item.SwingAnimationType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.illager.AbstractIllager;
+import net.minecraft.world.entity.monster.illager.Illusioner;
 import net.minecraft.world.entity.monster.illager.SpellcasterIllager;
+import dev.kizuna.playeranimation.mobs.mixin.SpellcasterIllagerAccess;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 
 /** 观察客户端已有实体字段，只向本地 PA 字节入口提交自动层。 */
 final class MobAutomaticAnimations {
     private static final float SWING_END = 0.6f;
-    private static final float RAISED_ARM_PROGRESS = 0.3f;
     private static final float HELD_ITEM_PROGRESS = 1;
     private static final int HURT_TICKS = 10;
-    private static final int SPELL_TICKS = 40;
     private static final int DRINK_TICKS = 32;
     private static final int CHARGE_TICKS = 25;
     private static final int BOW_TICKS = 38;
-    private static final int INTERACTION_TICKS = 8;
     private static final String SEATED_PREFIX = "campfire_";
     private final Map<Integer, ActionClock> clocks = new HashMap<>();
     // 服务端正在给哪些生物播火边的片段（坐、烤火、抱袖、起身）：挨打时它们由快版起身接，不叠站着的受击动作。
@@ -162,7 +161,7 @@ final class MobAutomaticAnimations {
             return Activity.DRINK;
         }
         if (entity instanceof SpellcasterIllager caster && caster.isCastingSpell()) {
-            return Activity.SPELL;
+            return castingSpell(caster);
         }
         if (entity instanceof AbstractIllager illager) {
             return switch (illager.getArmPose()) {
@@ -170,7 +169,7 @@ final class MobAutomaticAnimations {
                 case CROSSBOW_CHARGE -> Activity.CROSSBOW_CHARGE;
                 case CROSSBOW_HOLD -> Activity.CROSSBOW_HOLD;
                 case BOW_AND_ARROW -> Activity.BOW;
-                case SPELLCASTING -> Activity.SPELL;
+                case SPELLCASTING -> castingSpell(illager);
                 default -> Activity.NONE;
             };
         }
@@ -178,6 +177,15 @@ final class MobAutomaticAnimations {
             return Activity.TRADE;
         }
         return Activity.NONE;
+    }
+
+    private static Activity castingSpell(LivingEntity caster) {
+        // 法术编号是原版同步给客户端的数据（getCurrentSpell 在客户端也读它）；按法术选唤魔者、幻术师各自的施法动作。
+        int spellId = 0;
+        if (caster instanceof SpellcasterIllager) {
+            spellId = caster.getEntityData().get(SpellcasterIllagerAccess.kpa$spellData());
+        }
+        return MobAnimationSelection.spell(spellId, caster instanceof Illusioner);
     }
 
     private static Posture posture(LivingEntity entity) {
@@ -205,13 +213,12 @@ final class MobAutomaticAnimations {
         int elapsed = entity.tickCount - clock.startedAt();
         return switch (clock.activity()) {
             case ATTACK -> entity.getAttackAnim(1) * SWING_END;
-            case AXE_READY -> RAISED_ARM_PROGRESS;
+            case AXE_READY, CAST_FANGS, CAST_SUMMON, CAST_WOLOLO, CAST_MIRROR, CAST_BLIND, TRADE ->
+                    MobAnimationSelection.holdProgress(elapsed, MobAnimationSelection.holdClip(clock.activity()));
             case CROSSBOW_HOLD -> HELD_ITEM_PROGRESS;
             case CROSSBOW_CHARGE -> Math.min(1, (float) elapsed / CHARGE_TICKS);
             case BOW -> Math.min(SWING_END, (float) elapsed / BOW_TICKS);
-            case SPELL -> (float) (elapsed % SPELL_TICKS) / SPELL_TICKS;
             case DRINK -> Math.min(1, (float) elapsed / DRINK_TICKS);
-            case TRADE -> (float) (elapsed % INTERACTION_TICKS) / INTERACTION_TICKS;
             case HURT -> 1 - (float) entity.hurtTime / HURT_TICKS;
             case NONE, SPEAR -> 0;
         };

@@ -1,6 +1,6 @@
 package dev.kizuna.playeranimation.mobs.mixin;
 
-import dev.kizuna.playeranimation.mobs.MobAnimationServer;
+import dev.kizuna.playeranimation.mobs.MerchantAnimations;
 import dev.kizuna.playeranimation.mobs.MobIdlePoses;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
@@ -19,16 +19,16 @@ public abstract class MerchantInteractionMixin {
             return;
         }
         if (MobIdlePoses.seated(merchant)) {
-            // 坐在火边的不站起来递东西，把手收进袖里；交易结束也不用停递东西的动作。
+            // 坐在火边的不站起来递货，把手收进袖里；交易结束也不用停递货的动作。
             if (customer != null) {
                 MobIdlePoses.talk(merchant);
             }
             return;
         }
         if (customer == null) {
-            MobAnimationServer.stop(merchant, "use_item");
+            MerchantAnimations.withdraw(merchant);
         } else {
-            MobAnimationServer.repeat(merchant, "use_item");
+            MerchantAnimations.offer(merchant);
         }
     }
 }
