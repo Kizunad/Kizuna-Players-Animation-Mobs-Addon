@@ -302,7 +302,7 @@ public final class MobAnimationServer implements ModInitializer {
             count++;
         }
         if (count == 0) {
-            context.getSource().sendFailure(Component.literal("目标中没有 LivingEntity"));
+            context.getSource().sendFailure(Component.literal("目标中没有存活的生物"));
             return 0;
         }
         int targetCount = count;
