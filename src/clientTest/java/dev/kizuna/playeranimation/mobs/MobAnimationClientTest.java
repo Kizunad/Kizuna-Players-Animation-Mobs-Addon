@@ -23,6 +23,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.debug.DebugScreenEntries;
+import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -37,6 +39,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.illager.Pillager;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -65,13 +68,19 @@ public final class MobAnimationClientTest implements ClientModInitializer {
     private static final float CAMERA_PITCH = 4;
     private static final double CAMERA_X = 2;
     private static final double CAMERA_Z = 3.5;
+    private static final float SIDE_CAMERA_YAW = 120;
+    private static final double SIDE_CAMERA_X = 3.5;
+    private static final double SIDE_CAMERA_Z = 2;
     private static final double CAMERA_EYE_Y = 1.6;
+    private static final double BABY_MAX_BB_WIDTH = 0.6;
+    private static final double BABY_MAX_BB_HEIGHT = 1.1;
     private static final int FOV = 48;
     private static final double PEACE_DISTANCE = 1.35;
     private static final int VILLAGER_LEVEL = 4;
     private static final Path SCREENS = Path.of("../mob-screens");
     private static final List<String> CASES = Stream.of(List.of(
-            "villager_baby", "zombie", "skeleton", "piglin", "villager", "vindicator",
+            "villager_baby", "zombie_baby", "husk_baby", "drowned_baby", "zombified_piglin_baby",
+            "zombie_villager_baby", "zombie", "skeleton", "piglin", "villager", "vindicator",
             "wither_skeleton", "bogged", "bogged_sheared", "parched", "player", "drowned", "stray",
             "zombie_villager", "zombie_armor", "villager_idle",
             "vindicator_walk", "vindicator_run", "vindicator_axe_ready", "vindicator_axe_swing",
@@ -95,6 +104,8 @@ public final class MobAnimationClientTest implements ClientModInitializer {
     private boolean capture;
     private boolean capturing;
     private boolean finished;
+    private BabyView babyView;
+    private DebugScreenEntryStatus hitboxStatusBefore;
     private LivingEntity target;
     private ArmorStand camera;
     private Placement targetPlacement;
@@ -108,6 +119,8 @@ public final class MobAnimationClientTest implements ClientModInitializer {
     private CompletableFuture<Void> cleaned;
 
     private record Placement(double x, double y, double z, float yaw, float pitch) { }
+
+    private enum BabyView { FRONT, SIDE }
 
     @Override
     public void onInitializeClient() {
@@ -145,6 +158,12 @@ public final class MobAnimationClientTest implements ClientModInitializer {
                 return;
             }
             cleaned.join();
+            // 12-14 有一次整场截图全被背包界面盖住却判过；取图前关掉任何界面，并重新等稳。
+            if (client.gui.screen() != null) {
+                client.gui.setScreen(null);
+                settleTicks = 0;
+                return;
+            }
             if (caseIndex == CASES.size()) {
                 tickFinalScenes(client);
                 return;
@@ -225,6 +244,9 @@ public final class MobAnimationClientTest implements ClientModInitializer {
         }
         client.options.setCameraType(CameraType.FIRST_PERSON);
         client.options.fov().set(FOV);
+        // 26.2 的 F3+B 走调试条目表，不再响应模拟按键；直接把碰撞箱条目设为常开，收尾时还原。
+        hitboxStatusBefore = client.debugEntries.getStatus(DebugScreenEntries.ENTITY_HITBOXES);
+        client.debugEntries.setStatus(DebugScreenEntries.ENTITY_HITBOXES, DebugScreenEntryStatus.ALWAYS_ON);
         camera = new ArmorStand(EntityTypes.ARMOR_STAND, client.level);
         camera.setInvisible(true /* invisible */);
         camera.setNoGravity(true /* noGravity */);
@@ -269,6 +291,7 @@ public final class MobAnimationClientTest implements ClientModInitializer {
         } else if (!automaticCase(name)) {
             exchange(play("dodge_forward", PROGRESS), EntityAnimationResponse.Code.OK);
         }
+        babyView = isBabyCase(name) ? BabyView.FRONT : null;
         settleTicks = 0;
     }
 
@@ -324,6 +347,10 @@ public final class MobAnimationClientTest implements ClientModInitializer {
         }
         String type = switch (name) {
             case "zombie_armor" -> "zombie";
+            case "zombie_baby", "zombie_villager_baby" -> name.substring(0, name.length() - "_baby".length());
+            case "husk_baby" -> "husk";
+            case "drowned_baby" -> "drowned";
+            case "zombified_piglin_baby" -> "zombified_piglin";
             case "bogged_sheared" -> "bogged";
             case "villager_idle", "villager_baby" -> "villager";
             case "vindicator_walk", "vindicator_run", "vindicator_axe_ready", "vindicator_axe_swing",
@@ -359,7 +386,14 @@ public final class MobAnimationClientTest implements ClientModInitializer {
         } else if (target instanceof ZombieVillager villager) {
             villager.setVillagerData(data);
         }
+        if (isBabyCase(name) && target instanceof Zombie zombie) {
+            zombie.setBaby(true /* baby */);
+        }
         configureEquipment(name);
+    }
+
+    private static boolean isBabyCase(String name) {
+        return name.endsWith("_baby");
     }
 
     private void configureEquipment(String name) {
@@ -459,6 +493,7 @@ public final class MobAnimationClientTest implements ClientModInitializer {
     }
 
     private void checkTargetContract(String name) throws Exception {
+        checkBabyCollisionBox();
         // 四足目标用自己骨架的剪辑走通路，人形剪辑放上去必须回 RIG_MISMATCH。
         boolean quadruped = RavagerClientCases.FRAMED.matches(name);
         String own = quadruped ? RavagerClientCases.FRAMED.animation(name) : "dodge_forward";
@@ -475,6 +510,17 @@ public final class MobAnimationClientTest implements ClientModInitializer {
         exchange(EntityAnimationRequest.newBuilder().setStop(stop).build(), EntityAnimationResponse.Code.OK);
         Clear clear = Clear.newBuilder().setEntityId(TARGET_ID).build();
         exchange(EntityAnimationRequest.newBuilder().setClear(clear).build(), EntityAnimationResponse.Code.OK);
+    }
+
+    private void checkBabyCollisionBox() {
+        String name = CASES.get(caseIndex);
+        if (!isBabyCase(name)) {
+            return;
+        }
+        checkState(target.getBbWidth() <= BABY_MAX_BB_WIDTH,
+                "幼年 " + name + " 碰撞箱宽度过大: " + target.getBbWidth());
+        checkState(target.getBbHeight() <= BABY_MAX_BB_HEIGHT,
+                "幼年 " + name + " 碰撞箱高度过大: " + target.getBbHeight());
     }
 
     private void checkErrors() throws Exception {
@@ -571,6 +617,13 @@ public final class MobAnimationClientTest implements ClientModInitializer {
             }
             verifyAutomatic();
             String name = CASES.get(caseIndex);
+            if (isBabyCase(name) && babyView == BabyView.FRONT) {
+                image.writeToFile(SCREENS.resolve(name + "-front.png"));
+                babyView = BabyView.SIDE;
+                cameraPlacement = sideCameraPlacement();
+                settleTicks = SETTLE_TICKS - 1;
+                return;
+            }
             if (continuityCase(name)) {
                 if (!saveContinuity(client, image, name)) {
                     return;
@@ -580,7 +633,13 @@ public final class MobAnimationClientTest implements ClientModInitializer {
                     return;
                 }
             } else {
-                image.writeToFile(SCREENS.resolve(name + ".png"));
+                if (isBabyCase(name) && babyView == BabyView.SIDE) {
+                    String screenshotName = name + "-side.png";
+                    image.writeToFile(SCREENS.resolve(screenshotName));
+                } else {
+                    String screenshotName = name + ".png";
+                    image.writeToFile(SCREENS.resolve(screenshotName));
+                }
             }
             Entity vehicle = target.getVehicle();
             target.stopRiding();
@@ -593,9 +652,19 @@ public final class MobAnimationClientTest implements ClientModInitializer {
         } catch (Exception failure) {
             finish(failure.toString());
         } finally {
+            if (hitboxStatusBefore != null) {
+                Minecraft.getInstance().debugEntries.setStatus(DebugScreenEntries.ENTITY_HITBOXES, hitboxStatusBefore);
+                hitboxStatusBefore = null;
+            }
             capture = false;
             capturing = false;
         }
+    }
+
+    private Placement sideCameraPlacement() {
+        return new Placement(targetPlacement.x() + SIDE_CAMERA_X,
+                targetPlacement.y() + CAMERA_EYE_Y - camera.getEyeHeight(),
+                targetPlacement.z() + SIDE_CAMERA_Z, SIDE_CAMERA_YAW, CAMERA_PITCH);
     }
 
     private boolean saveContinuity(Minecraft client, NativeImage image, String name) throws Exception {
