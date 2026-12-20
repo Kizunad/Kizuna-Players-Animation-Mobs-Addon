@@ -7,7 +7,7 @@ public final class MobAnimationSelection {
 
     public enum Posture { STANDING, SNEAKING, SWIMMING, RIDING, SLEEPING, CLIMBING }
     public enum Activity {
-        NONE, ATTACK, SPEAR, AXE_READY, CROSSBOW_CHARGE, CROSSBOW_HOLD, BOW,
+        NONE, ATTACK, SPEAR, AXE_READY, CROSSBOW_CHARGE, CROSSBOW_HOLD, BOW, SKELETON_BOW,
         CAST_FANGS, CAST_SUMMON, CAST_WOLOLO, CAST_MIRROR, CAST_BLIND, DRINK, TRADE, HURT
     }
 
@@ -52,6 +52,31 @@ public final class MobAnimationSelection {
         return seconds / clip.totalSeconds();
     }
 
+    /** 骷髅拉弓放箭 skeleton_bow_shot 的时间点（秒）：拉满后在 1.0–1.6 循环，1.6 放箭，1.9 收完。 */
+    private static final float BOW_FULL_SECONDS = 1.0f;
+    private static final float BOW_RELEASE_SECONDS = 1.6f;
+    private static final float BOW_TOTAL_SECONDS = 1.9f;
+    /** 拉满弓要的 tick；没拉满就停的不算放箭。 */
+    public static final int BOW_FULL_TICKS = 20;
+    /** 放箭那一段占的 tick。 */
+    public static final int BOW_RELEASE_TICKS = 6;
+
+    /** 骷髅拉弓第几 tick 的归一化进度，分母是整段剪辑。 */
+    public static float skeletonDrawProgress(int usedTicks) {
+        float seconds = Math.max(0, usedTicks) / TICKS_PER_SECOND;
+        if (seconds > BOW_FULL_SECONDS) {
+            seconds = BOW_FULL_SECONDS
+                    + (seconds - BOW_FULL_SECONDS) % (BOW_RELEASE_SECONDS - BOW_FULL_SECONDS);
+        }
+        return seconds / BOW_TOTAL_SECONDS;
+    }
+
+    /** 箭离手后第几 tick 的归一化进度。 */
+    public static float skeletonReleaseProgress(int sinceRelease) {
+        float seconds = BOW_RELEASE_SECONDS + Math.max(0, sinceRelease) / TICKS_PER_SECOND;
+        return Math.min(1, seconds / BOW_TOTAL_SECONDS);
+    }
+
     /** 保持类动作对应的剪辑；其余动作返回 null。 */
     public static HoldClip holdClip(Activity activity) {
         return switch (activity) {
@@ -81,6 +106,7 @@ public final class MobAnimationSelection {
             case CROSSBOW_CHARGE -> "crossbow_charge";
             case CROSSBOW_HOLD -> "crossbow_hold";
             case BOW -> "bow_draw";
+            case SKELETON_BOW -> "skeleton_bow_shot";
             case DRINK -> "drink";
             case HURT -> "block_one_hand_hit";
         };
@@ -89,7 +115,7 @@ public final class MobAnimationSelection {
             handedAction = "attack_off";
         } else if (hand == ActionHand.OFF && (activity == Activity.DRINK
                 || activity == Activity.CROSSBOW_CHARGE || activity == Activity.CROSSBOW_HOLD
-                || activity == Activity.BOW)) {
+                || activity == Activity.BOW || activity == Activity.SKELETON_BOW)) {
             handedAction = action + "_off";
         }
         return new Clips(base(motion), handedAction);

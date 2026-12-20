@@ -23,6 +23,7 @@ import net.minecraft.world.entity.monster.illager.AbstractIllager;
 import net.minecraft.world.entity.monster.illager.Illusioner;
 import net.minecraft.world.entity.monster.illager.SpellcasterIllager;
 import dev.kizuna.playeranimation.mobs.mixin.SpellcasterIllagerAccess;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 
 /** 观察客户端已有实体字段，只向本地 PA 字节入口提交自动层。 */
@@ -33,15 +34,21 @@ final class MobAutomaticAnimations {
     private static final int DRINK_TICKS = 32;
     private static final int CHARGE_TICKS = 25;
     private static final int BOW_TICKS = 38;
+    private static final int SYNC_SLACK_TICKS = 2;
     private static final String SEATED_PREFIX = "campfire_";
     private final Map<Integer, ActionClock> clocks = new HashMap<>();
     // 服务端正在给哪些生物播火边的片段（坐、烤火、抱袖、起身）：挨打时它们由快版起身接，不叠站着的受击动作。
     private final Map<Integer, String> seated = new HashMap<>();
+    // 骷髅、流浪者手里的弓拉到第几 tick、哪一 tick 放的箭：原版停止使用后要接着播放箭那一小段。
+    private final Map<Integer, SkeletonDraw> draws = new HashMap<>();
     private final MobAutomaticSubmissions submissions = new MobAutomaticSubmissions();
     private ClientLevel world;
     private long ticks;
 
     private record ActionClock(Activity activity, int startedAt) { }
+
+    /** 拉弓中 releasedAt 为 -1；放箭后 used 停在最后一次看到的数。 */
+    private record SkeletonDraw(int used, InteractionHand hand, int releasedAt) { }
 
     void tick(Minecraft client) {
         // 世界切换后实体 ID 可复用，自动状态不能跨世界保存。
@@ -49,6 +56,7 @@ final class MobAutomaticAnimations {
             clocks.clear();
             submissions.clear();
             seated.clear();
+            draws.clear();
             world = client.level;
         }
         if (world == null || client.isPaused()) {
@@ -56,6 +64,7 @@ final class MobAutomaticAnimations {
         }
         ticks++;
         clocks.keySet().removeIf(id -> world.getEntity(id) == null);
+        draws.keySet().removeIf(id -> world.getEntity(id) == null);
         seated.keySet().removeIf(id -> world.getEntity(id) == null);
         submissions.retain(id -> world.getEntity(id) != null);
         for (var entity : world.entitiesForRendering()) {
@@ -70,6 +79,7 @@ final class MobAutomaticAnimations {
         clocks.clear();
         submissions.clear();
         seated.clear();
+        draws.clear();
     }
 
     void observe(EntityAnimationRequest request) {
@@ -92,13 +102,18 @@ final class MobAutomaticAnimations {
         int entityId = entity.getId();
         if (!entity.isAlive()) {
             submissions.forget(entityId);
+            draws.remove(entityId);
             if (clocks.remove(entityId) != null) {
                 Clear clear = Clear.newBuilder().setEntityId(entityId).build();
                 MobAnimationClient.exchange(EntityAnimationRequest.newBuilder().setClear(clear).build());
             }
             return;
         }
+        SkeletonDraw draw = draw(entity);
         Activity activity = shown(entity);
+        if (activity == Activity.NONE && draw != null) {
+            activity = Activity.SKELETON_BOW;
+        }
         ActionClock clock = clocks.get(entityId);
         if (clock == null || clock.activity() != activity) {
             clock = new ActionClock(activity, entity.tickCount);
@@ -111,12 +126,52 @@ final class MobAutomaticAnimations {
                 || activity == Activity.ATTACK && entity.swingingArm == InteractionHand.OFF_HAND) {
             hand = ActionHand.OFF;
         }
-        var clips = MobAnimationSelection.select(motion, activity, hand);
         float progress = progress(entity, clock);
+        if (activity == Activity.SKELETON_BOW) {
+            // 放箭那几 tick 已经不在使用物品，哪只手、播到哪儿都看记下来的那一次拉弓。
+            hand = draw.hand() == InteractionHand.OFF_HAND ? ActionHand.OFF : ActionHand.MAIN;
+            progress = draw.releasedAt() < 0 ? MobAnimationSelection.skeletonDrawProgress(draw.used())
+                    : MobAnimationSelection.skeletonReleaseProgress(entity.tickCount - draw.releasedAt());
+        }
+        var clips = MobAnimationSelection.select(motion, activity, hand);
         // 站着不动、匀速走路时每 tick 都是同一个状态，PA 已经在播，不必再提交。
         var state = new MobAutomaticSubmissions.State(clips.base(), clips.action(), progress,
                 entity.getMainArm() == HumanoidArm.LEFT);
         submissions.submit(entityId, entity, state, ticks, MobAutomaticAnimations::send);
+    }
+
+    private SkeletonDraw draw(LivingEntity entity) {
+        // 骷髅系拉弓：拉着时逐 tick 记下；拉满后停下算箭已离手，再留一小段；没拉满就停的直接清掉。
+        if (!(entity instanceof AbstractSkeleton)) {
+            return null;
+        }
+        int id = entity.getId();
+        if (entity.isUsingItem() && entity.getUseItem().getUseAnimation() == ItemUseAnimation.BOW) {
+            var drawing = new SkeletonDraw(entity.getTicksUsingItem(), entity.getUsedItemHand(), -1);
+            draws.put(id, drawing);
+            return drawing;
+        }
+        SkeletonDraw last = draws.get(id);
+        if (last == null) {
+            return null;
+        }
+        if (last.releasedAt() < 0) {
+            last = released(entity, last);
+        }
+        if (last == null || entity.tickCount - last.releasedAt() > MobAnimationSelection.BOW_RELEASE_TICKS) {
+            draws.remove(id);
+            return null;
+        }
+        draws.put(id, last);
+        return last;
+    }
+
+    private static SkeletonDraw released(LivingEntity entity, SkeletonDraw last) {
+        // 客户端比服务端晚一两 tick 看到开始和停止，拉满的判断留同样的余量。
+        if (last.used() < MobAnimationSelection.BOW_FULL_TICKS - SYNC_SLACK_TICKS) {
+            return null;
+        }
+        return new SkeletonDraw(last.used(), last.hand(), entity.tickCount);
     }
 
     private Activity shown(LivingEntity entity) {
@@ -220,7 +275,7 @@ final class MobAutomaticAnimations {
             case BOW -> Math.min(SWING_END, (float) elapsed / BOW_TICKS);
             case DRINK -> Math.min(1, (float) elapsed / DRINK_TICKS);
             case HURT -> 1 - (float) entity.hurtTime / HURT_TICKS;
-            case NONE, SPEAR -> 0;
+            case NONE, SPEAR, SKELETON_BOW -> 0;
         };
     }
 }

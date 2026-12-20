@@ -39,7 +39,7 @@ final class MobAnimationSelectionTest {
                 Activity.TRADE, "merchant_hand_over", Activity.HURT, "block_one_hand_hit", Activity.NONE, ""));
         actions.putAll(Map.of(Activity.CAST_FANGS, "illager_evoker_fangs", Activity.CAST_SUMMON, "illager_evoker_summon",
                 Activity.CAST_WOLOLO, "illager_evoker_wololo", Activity.CAST_MIRROR, "illager_illusioner_mirror",
-                Activity.CAST_BLIND, "illager_illusioner_blind"));
+                Activity.CAST_BLIND, "illager_illusioner_blind", Activity.SKELETON_BOW, "skeleton_bow_shot"));
         Motion motion = new Motion(Posture.STANDING, WALK_SPEED, Gait.NATURAL);
         actions.forEach((activity, clip) -> {
             var selection = MobAnimationSelection.select(motion, activity, ActionHand.MAIN);
@@ -76,6 +76,23 @@ final class MobAnimationSelectionTest {
             assertTrue(seconds >= clip.enterSeconds() - 1e-4 && seconds <= total + 1e-4, "第 " + tick + " tick 落在循环段外");
         }
         assertEquals(MobAnimationSelection.holdProgress(13, clip), MobAnimationSelection.holdProgress(53, clip), 1e-5);
+    }
+
+    @Test
+    void skeletonBowDrawsLoopsAndReleases() {
+        // 前 20 tick 拉满，之后在 1.0–1.6 秒里循环，箭离手后 6 tick 走完 1.6–1.9 秒；分母是整段 1.9 秒。
+        assertEquals(0.5f / 1.9f, MobAnimationSelection.skeletonDrawProgress(10), 1e-5);
+        assertEquals(1.0f / 1.9f, MobAnimationSelection.skeletonDrawProgress(20), 1e-5);
+        assertEquals(MobAnimationSelection.skeletonDrawProgress(25), MobAnimationSelection.skeletonDrawProgress(37), 1e-5);
+        for (int tick = 20; tick < 200; tick++) {
+            float seconds = MobAnimationSelection.skeletonDrawProgress(tick) * 1.9f;
+            assertTrue(seconds >= 1 - 1e-4 && seconds <= 1.6f + 1e-4, "第 " + tick + " tick 落在循环段外");
+        }
+        assertEquals(1.6f / 1.9f, MobAnimationSelection.skeletonReleaseProgress(0), 1e-5);
+        assertEquals(1, MobAnimationSelection.skeletonReleaseProgress(MobAnimationSelection.BOW_RELEASE_TICKS), 1e-5);
+        Motion walking = new Motion(Posture.STANDING, WALK_SPEED, Gait.NATURAL);
+        assertEquals("skeleton_bow_shot_off",
+                MobAnimationSelection.select(walking, Activity.SKELETON_BOW, ActionHand.OFF).action());
     }
 
     private static void assertBase(String clip, Motion motion) {

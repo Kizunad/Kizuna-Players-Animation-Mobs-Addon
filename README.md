@@ -15,7 +15,7 @@
 衣层按原版 0.2 像素外扩。焦骸使用原版双身体层模型，不复用普通骷髅的几何文件。
 
 自动层动作：待机用 `stance_idle`，近战用 `attack_main/off`，拉弩和持弩用 `crossbow_charge/hold`，
-幻术师拉弓用 `bow_draw`，女巫饮药用 `drink`，受击用 `block_one_hand_hit`。
+幻术师拉弓用 `bow_draw`，骷髅、流浪者拉弓放箭用 `skeleton_bow_shot`，女巫饮药用 `drink`，受击用 `block_one_hand_hit`。
 施法、举斧、交易各有专属剪辑（PA 规格 `docs/animation-specs/reuse-fix.md`）：施法按原版同步的法术编号选段，
 唤魔者尖牙 `illager_evoker_fangs`、召唤恼鬼 `illager_evoker_summon`、变色 `illager_evoker_wololo`，
 幻术师分身 `illager_illusioner_mirror`、致盲 `illager_illusioner_blind`；卫道士举斧 `illager_vindicator_axe_ready`；
