@@ -228,6 +228,31 @@ public final class MobIdlePoses {
         return stay != null && (stay.phase == Phase.GESTURING || !stay.gestures.isEmpty());
     }
 
+    /**
+     * 正在播的和还排着的一次性手势当场作废（刚打上、还没读到的标签也摘掉），朝向随即放开，回到做手势以前那一段：
+     * 站着的回垂手站，摆着活计的接回循环，坐着的不动。宿主自己的一段戏演到一半被人打断时调；
+     * 人停着 AI 时走动停不了手势，只能走这里。没在做手势的不受影响。
+     */
+    public static void cut(LivingEntity entity) {
+        takeGestures(entity);
+        Stay stay = STAYS.get(entity.getUUID());
+        if (stay == null) {
+            return;
+        }
+        stay.gestures.clear();
+        if (stay.phase != Phase.GESTURING) {
+            return;
+        }
+        settleGesture(entity, stay);
+        long now = entity.level().getGameTime();
+        if (stay.phase == Phase.HOLDING) {
+            play(entity, stay, Phase.HOLDING, loop(stay.pose), Math.max(stay.resumeUntil, now));
+        } else if (stay.phase != Phase.WARMING && stay.phase != Phase.SLEEVED) {
+            stay.resumeCalm = null;
+            anchor(entity, stay, now, ANCHOR_AFTER_MOVING);
+        }
+    }
+
     /** 被交谈打断：站着的收回垂手站播说话手势再回原来的姿态，坐在火边的把手收进袖里，grounded 的不动。 */
     public static void talk(LivingEntity entity) {
         Stay stay = STAYS.get(entity.getUUID());

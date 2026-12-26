@@ -333,6 +333,41 @@ public final class MobIdlePosesGameTest {
     }
 
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void cutDropsTheGestureAndFreesTheFacing(GameTestHelper context) {
+        // 停着 AI 的人手势做到一半被打断：当刻回垂手站，排着的不再播，朝向放开。没打断的那个照旧锁着脸做完。
+        MobClipIndex.registerForTest("gesture_test_cut_robed", STANDING_HELD);
+        MobClipIndex.registerForTest("gesture_test_after_robed", TEST_GESTURE);
+        var stopped = actor(context);
+        var control = context.spawnWithNoFreeWill(EntityTypes.VILLAGER, FAR);
+        control.setNoAi(true /* noAi */);
+        for (var villager : List.of(stopped, control)) {
+            villager.addTag(MobIdlePoses.GESTURE_PREFIX + "test_cut");
+        }
+        float[] turned = new float[1];
+        context.runAtTickTime(GESTURE_SETTLED, () -> {
+            for (var villager : List.of(stopped, control)) {
+                context.assertTrue(playing(villager).equals(List.of("gesture_test_cut_robed")),
+                        "手势没起播，实际 " + playing(villager) + state(villager));
+                villager.addTag(MobIdlePoses.GESTURE_PREFIX + "test_after");
+            }
+            MobIdlePoses.cut(stopped);
+            turned[0] = stopped.getYRot() + TURN;
+            for (var villager : List.of(stopped, control)) {
+                villager.setYRot(turned[0]);
+                villager.setYHeadRot(turned[0]);
+            }
+        });
+        context.runAtTickTime(GESTURE_SETTLED + 2, () -> {
+            assertCalm(context, stopped, "calm_hands_down_robed");
+            context.assertTrue(!MobIdlePoses.gesturing(stopped), "打断以后还有排着的手势" + state(stopped));
+            context.assertTrue(stopped.getYRot() == turned[0], "打断以后朝向还锁着，实际 " + stopped.getYRot());
+            context.assertTrue(playing(control).equals(List.of("gesture_test_cut_robed"))
+                    && control.getYRot() != turned[0], "没打断的也停了，实际 " + playing(control) + state(control));
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
     public void workAfterGestureTagSkipsTheRest(GameTestHelper context) {
         // 到场先做手势、还没摆上活计的人：打了 work_after_gesture 的播完直接进活计循环；没打的播完在垂手站歇着。
         MobClipIndex.registerForTest("gesture_test_unload_robed", TEST_GESTURE);
