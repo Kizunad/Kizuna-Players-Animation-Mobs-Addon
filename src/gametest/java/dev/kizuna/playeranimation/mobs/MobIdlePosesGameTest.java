@@ -556,6 +556,33 @@ public final class MobIdlePosesGameTest {
         });
     }
 
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void addonHumanoidListedInTheTypeTagIsTaken(GameTestHelper context) {
+        // 别的附属自己登记的人形（测试数据包里拿原版巨人顶替）写进实体类型标签：手势照读，播不带 _robed 的玩家版，播完放手；
+        // 打了活计标签就常摆着。
+        MobClipIndex.registerForTest("gesture_test_listed", TEST_GESTURE);
+        MobClipIndex.registerForTest("idle_test_listed", TEST_LOOP);
+        var actor = context.spawnWithNoFreeWill(EntityTypes.GIANT, SPOT);
+        actor.setNoAi(true /* noAi */);
+        context.runAtTickTime(2, () -> actor.addTag(MobIdlePoses.GESTURE_PREFIX + "test_listed"));
+        context.runAtTickTime(4, () -> {
+            context.assertFalse(actor.entityTags().contains(MobIdlePoses.GESTURE_PREFIX + "test_listed"),
+                    "手势标签没人读");
+            context.assertTrue(playing(actor).equals(List.of("gesture_test_listed")),
+                    "登记过的人形没播手势，实际 " + playing(actor) + state(actor));
+        });
+        context.runAtTickTime(4 + TEST_GESTURE + 2, () -> {
+            context.assertTrue(playing(actor).isEmpty() && MobIdlePoses.stay(actor) == null,
+                    "手势播完没放手，实际 " + playing(actor) + state(actor));
+            actor.addTag(MobIdlePoses.TAG_PREFIX + "test_listed");
+        });
+        context.runAtTickTime(4 + TEST_GESTURE + 2 + STANDING_HELD, () -> {
+            context.assertTrue(playing(actor).equals(List.of("idle_test_listed")),
+                    "登记过的人形没摆活计，实际 " + playing(actor) + state(actor));
+            context.succeed();
+        });
+    }
+
     private static Villager actor(GameTestHelper context) {
         // 剧本请来的演员没有 AI（和剧情仓、类人仓请人的做法一样）。
         var villager = context.spawnWithNoFreeWill(EntityTypes.VILLAGER, SPOT);

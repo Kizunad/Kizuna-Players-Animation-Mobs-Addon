@@ -47,6 +47,7 @@
 | `skeleton.player` | 留着 | 改播玩家版（穿专属皮肤的人）。 |
 | `idle.campfire`、`idle.sleeves` | 留着 | 本附属自带的火边坐、抱袖。 |
 
+- **自己登记的人形生物**（玩家骨架、不是村民、灾厄村民、女巫、僵尸、骷髅、猪灵这些原版类）默认没人管，打了标签也不读。在自己的数据包里写 `data/kizuna_players_animation_mobs/tags/entity_type/humanoid_skeleton.json`，把实体类型列进 `values`，上面的标签就都认，播不带后缀的玩家版。
 - 不在打斗、不在走动的人始终在播平和待机（不露拳架）；进打斗抬拳，脱战 3 秒放拳回垂手站。
 - 有活计的演员到场 1 秒就开始摆；有 AI 的人走动、打斗时自动停下，站定先垂手站 3 秒再摆。
 - **朝向**：手势期间朝向锁在手势开始那一刻。要先转身再做手势，就在打 `gesture.<名>` 之前（同一 tick 也行）设好朝向；手势播完（`MobIdlePoses.gesturing(entity)` 变回假）后再转回来。

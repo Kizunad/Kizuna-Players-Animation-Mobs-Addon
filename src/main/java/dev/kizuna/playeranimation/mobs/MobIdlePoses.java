@@ -13,7 +13,11 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Witch;
@@ -73,6 +77,12 @@ public final class MobIdlePoses {
      * 没有站着的活计可做时照旧歇。
      */
     public static final String WORK_AFTER_GESTURE_TAG = NAMESPACE + "work_after_gesture";
+    /**
+     * 别的附属自己登记的人形生物（玩家骨架、不是村民、灾厄村民、僵尸这些原版类）：把实体类型写进这个数据标签，
+     * 本控制器就认，标签和手势照常读，播玩家版剪辑。自带的是空的。
+     */
+    public static final TagKey<EntityType<?>> HUMANOID_SKELETON = TagKey.create(Registries.ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath("kizuna_players_animation_mobs", "humanoid_skeleton"));
     static final String CAMPFIRE = "campfire";
     static final String HANDS_DOWN = "hands_down";
     /** 没指定平和姿态的人按 UUID 从这五种里取两种（本附属自带）。 */
@@ -265,10 +275,11 @@ public final class MobIdlePoses {
         return STAYS.get(entity.getUUID());
     }
 
-    /** 有 PA-Mobs 人形骨架的种类（和客户端 MobGeometryAssets 登记的一致；服务端不碰客户端类，按类判）。 */
+    /** 有人形骨架的种类：原版的按类判（和客户端 MobGeometryAssets 登记的一致，服务端不碰客户端类），别的附属的看 {@link #HUMANOID_SKELETON}。 */
     static boolean humanoid(LivingEntity entity) {
         return entity instanceof AbstractVillager || entity instanceof AbstractIllager || entity instanceof Witch
-                || entity instanceof Zombie || entity instanceof AbstractSkeleton || entity instanceof AbstractPiglin;
+                || entity instanceof Zombie || entity instanceof AbstractSkeleton || entity instanceof AbstractPiglin
+                || entity.getType().builtInRegistryHolder().is(HUMANOID_SKELETON);
     }
 
     /** 归本控制器常管：村民、流浪商人一律管；别的人形生物要宿主打平和、活计标签。 */
