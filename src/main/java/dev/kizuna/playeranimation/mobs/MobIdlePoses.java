@@ -565,7 +565,9 @@ public final class MobIdlePoses {
         }
         List<String> calms = calms(entity);
         boolean wanted = stay.calm.equals(HANDS_DOWN) || calms.contains(stay.calm);
-        if (now < stay.until && wanted) {
+        // 只指定一种姿态的站定以后没有到点；宿主撤了姿态、改派活计，要马上去摆。
+        boolean called = !work.isEmpty() && !explicitCalm(entity) && stay.until == Long.MAX_VALUE;
+        if (now < stay.until && wanted && !called) {
             return;
         }
         if (!stay.calm.equals(HANDS_DOWN)) {

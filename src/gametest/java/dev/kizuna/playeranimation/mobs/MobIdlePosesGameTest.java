@@ -227,6 +227,30 @@ public final class MobIdlePosesGameTest {
     }
 
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void workHandedToASettledStanderStartsAtOnce(GameTestHelper context) {
+        // 铁匠半路停下、垂手站定了，再到砧前改派磨刀：站定的姿态没有到点，活计也要马上摆上。
+        var smith = actor(context);
+        var folder = actor(context);
+        smith.addTag(MobIdlePoses.CALM_PREFIX + MobIdlePoses.HANDS_DOWN);
+        folder.addTag(MobIdlePoses.CALM_PREFIX + "arms_folded");
+        context.runAtTickTime(OWN_POSE_HELD, () -> {
+            for (var stander : List.of(smith, folder)) {
+                context.assertTrue(MobIdlePoses.stay(stander).until == Long.MAX_VALUE, "还没站定" + state(stander));
+                stander.removeTag(MobIdlePoses.CALM_PREFIX + MobIdlePoses.HANDS_DOWN);
+                stander.removeTag(MobIdlePoses.CALM_PREFIX + "arms_folded");
+                stander.addTag(MobIdlePoses.TAG_PREFIX + "lean_counter");
+            }
+        });
+        context.runAtTickTime(OWN_POSE_HELD + STANDING_HELD, () -> {
+            for (var stander : List.of(smith, folder)) {
+                context.assertTrue(playing(stander).equals(List.of("idle_lean_counter_robed")),
+                        "站定以后派的活计没摆上，实际 " + playing(stander) + state(stander));
+            }
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
     public void hitStopsWorkInTheSameTick(GameTestHelper context) {
         // 摆着没有快版退出段的活计挨打：同一 tick 停下，露出拳架。
         var villager = scripted(context, "lean_counter");
