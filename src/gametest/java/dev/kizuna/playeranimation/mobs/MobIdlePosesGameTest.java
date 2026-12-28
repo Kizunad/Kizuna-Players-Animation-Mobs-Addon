@@ -251,6 +251,23 @@ public final class MobIdlePosesGameTest {
     }
 
     @GameTest(maxTicks = SCRIPTED_TIMEOUT)
+    public void workHandedMidPoseDoesNotWaitForThePoseToExpire(GameTestHelper context) {
+        // 没指定姿态、两种轮着换的人（馆主教剑）：姿态才摆到一半就派了活计，收了姿态马上去摆，不等它到点。
+        var master = actor(context);
+        context.runAtTickTime(OWN_POSE_HELD, () -> {
+            var stay = MobIdlePoses.stay(master);
+            context.assertTrue(stay.until > context.getLevel().getGameTime() + STANDING_HELD
+                    && stay.until < Long.MAX_VALUE, "这时不在轮换的姿态里" + state(master));
+            master.addTag(MobIdlePoses.TAG_PREFIX + "lean_counter");
+        });
+        context.runAtTickTime(OWN_POSE_HELD + STANDING_HELD, () -> {
+            context.assertTrue(playing(master).equals(List.of("idle_lean_counter_robed")),
+                    "刚派的活计没摆上，实际 " + playing(master) + state(master));
+            context.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = SCRIPTED_TIMEOUT)
     public void hitStopsWorkInTheSameTick(GameTestHelper context) {
         // 摆着没有快版退出段的活计挨打：同一 tick 停下，露出拳架。
         var villager = scripted(context, "lean_counter");

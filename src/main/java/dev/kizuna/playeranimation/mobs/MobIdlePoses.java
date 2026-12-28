@@ -176,6 +176,8 @@ public final class MobIdlePoses {
         String lastCalm;
         /** 既有专门活计、又指定了平和姿态的人（例如摊主撑柜台、叉腰）两样轮着来：下一回轮到活计时为真。 */
         boolean workNext = true;
+        /** 平和站着时上一刻看到的活计；多出来的就是宿主刚派的。 */
+        List<String> offered = List.of();
         String pose;
         String last;
         long lastHurt = Long.MIN_VALUE / 2;
@@ -502,7 +504,10 @@ public final class MobIdlePoses {
         boolean wanted = stay.pose != null && work.contains(stay.pose);
         switch (stay.phase) {
             // 剧本请来摆活计的到场 1 s 就摆；走停下来的先垂手站一会儿。
-            case AWAY -> anchor(entity, stay, now, work.isEmpty() ? ANCHOR_AFTER_MOVING : SCRIPTED_REST);
+            case AWAY -> {
+                stay.offered = work;
+                anchor(entity, stay, now, work.isEmpty() ? ANCHOR_AFTER_MOVING : SCRIPTED_REST);
+            }
             case FIGHTING -> {
                 if (now - stay.calmSince >= CALM_DOWN_TICKS) {
                     guardDown(entity, stay, now);
@@ -576,8 +581,10 @@ public final class MobIdlePoses {
         }
         List<String> calms = calms(entity);
         boolean wanted = stay.calm.equals(HANDS_DOWN) || calms.contains(stay.calm);
-        // 只指定一种姿态的站定以后没有到点；宿主撤了姿态、改派活计，要马上去摆。
-        boolean called = !work.isEmpty() && !explicitCalm(entity) && stay.until == Long.MAX_VALUE;
+        // 宿主刚派下活计，不等眼下这种姿态到点（轮着换的一种要摆 20–50 s，只指定一种的站定以后没有到点），马上去摆。
+        boolean called = !work.isEmpty() && !explicitCalm(entity)
+                && (stay.until == Long.MAX_VALUE || !stay.offered.containsAll(work));
+        stay.offered = work;
         if (now < stay.until && wanted && !called) {
             return;
         }
